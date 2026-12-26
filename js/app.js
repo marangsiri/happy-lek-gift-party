@@ -9,7 +9,6 @@
       return h('button.hero-btn.' + cls, { type: 'button', onclick: function () { Sound.play('pop'); run(); } },
         h('span.ic', icon), h('b', title), h('small', sub));
     }
-    function mode(m) { return function () { App.state.settings.drawMode = m; App.save(); App.go('draw'); }; }
     var photo = App.img('duo_peek', '', 'แฮปปี้และเล็ก');
     var timer = setInterval(function () {
       photo.src = 'assets/' + App.nextDog() + '.webp';
@@ -20,7 +19,7 @@
     return h('section.screen.home',
       h('div.hero',
         App.img('balloons', 'deco d-left'), App.img('stars', 'deco d-right'),
-        h('h1.logo', h('span.l1', 'Happy & Lek'), h('span.l2', 'Gift Party')),
+        h('h1.logo', h('span.l1', 'จับฉลากของขวัญ'), h('span.l2', 'ปาร์ตี้แฮปปี้ & เล็ก')),
         h('p.tag', 'จับฉลาก แลกของขวัญ ลุ้นรางวัล กับพิธีกรชิสุสุดน่ารัก'),
         h('button.hero-dogs', {
           type: 'button', 'aria-label': 'ทักทายแฮปปี้และเล็ก',
@@ -30,16 +29,8 @@
           }
         }, photo)),
       h('div.hero-actions',
-        big('b-pink.wide', '🎟️', 'ลงทะเบียนเข้างาน', 'แฮปปี้กับเล็กรอต้อนรับอยู่', function () { App.go('people'); }),
-        big('b-red', '🔮', 'กาชาปองแลกของขวัญ', 'หมุนลุ้นว่าได้ของใคร', mode('exchange')),
-        big('b-gold', '🏆', 'กาชาปองผู้โชคดี', 'สุ่มคนรับรางวัล', mode('lucky')),
-        big('b-red', '🎁', 'กล่องลุ้นรางวัล', 'บางกล่องเท่านั้นที่มีของ', mode('boxes')),
-        big('b-green', '🎮', 'มินิเกม', 'วงล้อ · ตามหาน้อง · รับของขวัญ', function () { App.openGameMenu(); App.go('games'); })),
-      h('div.stats',
-        h('button.stat', { type: 'button', onclick: function () { App.go('people'); } }, h('strong', s.people.length), h('span', 'ลงทะเบียนแล้ว')),
-        h('button.stat', { type: 'button', onclick: function () { App.go('prizes'); } },
-          h('strong', L.livePrizes(s).reduce(function (n, p) { return n + L.remaining(s, p); }, 0)), h('span', 'รางวัลคงเหลือ')),
-        h('button.stat', { type: 'button', onclick: function () { App.go('history'); } }, h('strong', s.history.length), h('span', 'ประวัติ'))),
+        big('b-pink', '①', 'ลงทะเบียนเข้างาน', s.people.length ? 'ลงแล้ว ' + s.people.length + ' คน' : 'เริ่มตรงนี้ก่อนนะคะ', function () { App.go('people'); }),
+        big('b-green', '②', 'เล่นกิจกรรม', 'จับฉลาก · ลุ้นรางวัล · เกม', function () { App.go('play'); })),
       h('div.album', { 'aria-label': 'อัลบั้มแฮปปี้กับเล็ก' },
         h('div.strip', album.concat(album).map(function (n) { return App.img(n, '', 'แฮปปี้และเล็ก'); }))));
   };
@@ -95,13 +86,16 @@
     Sound.play('stamp'); setTimeout(function () { Sound.play('bark'); }, 350);
     App.FX.burst(innerWidth / 2, innerHeight / 3);
     App.modal({
-      title: '🎟️ บัตรเข้างาน',
+      title: '🎟️ บัตรเข้างาน', focusPrimary: true,
       body: h('div.badge-card',
         App.img(App.dogFor(p), 'badge-dog', 'แฮปปี้และเล็ก'),
         h('div.badge-no', 'หมายเลข ' + number),
         h('div.badge-name', p.name),
         h('div.stamp', 'ลงทะเบียนแล้ว ✓')),
-      buttons: [{ text: 'คนต่อไป 👉', kind: 'primary', run: function () { setTimeout(function () { var i = App.$('#one-name'); if (i) i.focus(); }, 0); } }]
+      buttons: [
+        { text: 'ครบแล้ว ไปเล่น ➜', run: function () { setTimeout(function () { App.go('play'); }, 0); } },
+        { text: 'คนต่อไป 👉', kind: 'primary', run: function () { setTimeout(function () { var i = App.$('#one-name'); if (i) i.focus(); }, 0); } }
+      ]
     });
   }
   function register() {
@@ -137,7 +131,8 @@
           one,
           h('button.btn.primary.xl', { type: 'button', onclick: register }, '✍️ ลงทะเบียน')),
         App.img('lek', 'staff s-right', 'เล็ก เจ้าหน้าที่ลงทะเบียน')),
-      h('div.stats', h('div.stat', h('strong', s.people.length), h('span', 'ลงทะเบียนแล้ว'))),
+      s.people.length ? h('div.center', h('button.btn.green.xl.next-step', { type: 'button', onclick: function () { Sound.play('pop'); App.go('play'); } },
+        '✅ ลงทะเบียนเสร็จแล้ว (' + s.people.length + ' คน) ไปเล่นกิจกรรม ➜')) : h('p.hint', 'ลงชื่อแล้วจะมีปุ่ม “ไปเล่นกิจกรรม” ขึ้นตรงนี้'),
       s.people.length ? h('div.guests', s.people.map(function (p, i) {
         return h('div.guest',
           App.img(App.dogFor(p), '', ''),
@@ -151,8 +146,7 @@
 
   /* ---------- prizes ---------- */
   function readPrize(name, qty, tier, minQty) {
-    var n = L.cleanName(name), q = Number(qty);
-    if (!n) { App.toast('ใส่ชื่อรางวัลก่อนนะคะ'); return null; }
+    var n = L.cleanName(name) || App.prizeName(), q = Number(qty);
     if (!(q >= 1 && q <= 999 && Math.floor(q) === q)) { App.toast('จำนวนต้องเป็นเลข 1–999'); return null; }
     if (q < (minQty || 0)) { App.toast('แจกไปแล้ว ' + minQty + ' ชิ้น ตั้งจำนวนน้อยกว่านี้ไม่ได้'); return null; }
     return { name: n, qty: q, tier: App.TIERS[tier] ? tier : 'normal' };
@@ -178,7 +172,7 @@
   }
   App.views.prizes = function () {
     var s = App.state, live = L.livePrizes(s);
-    var name = h('input', { type: 'text', maxlength: 40, placeholder: 'เช่น ตุ๊กตาชิสุ', 'aria-label': 'ชื่อรางวัล' });
+    var name = h('input', { type: 'text', maxlength: 40, placeholder: 'เว้นว่างได้', 'aria-label': 'ชื่อรางวัล' });
     var qty = h('input', { type: 'number', min: 1, max: 999, value: 1, 'aria-label': 'จำนวน', inputmode: 'numeric' });
     var tier = tierSelect('normal');
     var winners = s.awards.filter(function (a) { return a.prizeId; }).slice().reverse();

@@ -83,7 +83,7 @@
       })));
     root.appendChild(box);
     root.hidden = false;
-    var f = box.querySelector('input,select,textarea,button');
+    var f = (opts.focusPrimary && box.querySelector('.btn.primary')) || box.querySelector('input,select,textarea,button');
     if (f) f.focus();
   };
   App.closeModal = function () { var r = App.$('#modal'); r.hidden = true; r.textContent = ''; };
@@ -188,6 +188,7 @@
     if (!App.views[name]) name = 'home';
     App.leavers.splice(0).forEach(function (fn) { fn(); });
     App.screen = name;
+    App.$('#host').classList.remove('talk');
     App.render();
     window.scrollTo(0, 0);
   };
@@ -197,7 +198,8 @@
     main.textContent = '';
     main.appendChild(App.views[App.screen]());
     Array.prototype.forEach.call(document.querySelectorAll('[data-go]'), function (b) {
-      b.classList.toggle('on', b.getAttribute('data-go') === App.screen);
+      var go = b.getAttribute('data-go');
+      b.classList.toggle('on', go === App.screen || (go === 'play' && /^(draw|games|prizes)$/.test(App.screen)));
     });
   };
   App.options = function (list, value, label, placeholder) {

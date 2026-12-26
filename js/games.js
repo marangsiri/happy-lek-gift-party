@@ -129,10 +129,11 @@
       if (App.busy || App.modalOpen() || spinning) return;
       list = segments(); paint();
       if (list.length < 2) { App.toast('ต้องมีอย่างน้อย 2 ช่องบนวงล้อ'); return; }
-      if (list.some(function (x) { return x.prizeId; }) && !wheelPlayer) {
-        Sound.play('nope'); App.toast(App.state.people.length ? 'เลือกผู้เล่นก่อน เพราะวงล้อมีของรางวัล' : 'เพิ่มรายชื่อก่อน หรือเอาเครื่องหมาย “ใส่ของรางวัล” ออก'); return;
-      }
       var player = wheelPlayer = alive(wheelPlayer);
+      if (!player && App.state.people.length) player = L.pick(App.state.people).id;
+      if (!player && list.some(function (x) { return x.prizeId; })) {
+        Sound.play('nope'); App.toast('ลงทะเบียนชื่อก่อนนะคะ'); return;
+      }
       var n = list.length, idx = L.randInt(n), slice = 360 / n;
       var target = (360 - (idx + 0.2 + Math.random() * 0.6) * slice) % 360;
       var from = wheelAngle, to = from - (from % 360) + 360 * 6 + target, t0 = performance.now(), dur = 5000, lastTick = -1;
@@ -153,12 +154,13 @@
       if (seg.prizeId) {
         var r = L.awardPrize(App.state, seg.prizeId, player, 'wheel');
         if (r.error) { spinning = false; App.busy = false; App.toast(r.error); App.render(); return; }
-        wheelPlayer = '';
       }
+      wheelPlayer = '';
       App.log('Lucky Wheel', name, (seg.prizeId ? 'ได้รับ ' : 'ภารกิจ: ') + seg.label, seg.tier);
+      var what = seg.prizeId ? '🎁 ได้รับ ' + seg.label : '😆 ภารกิจ: ' + seg.label;
       var info = {
-        kicker: seg.prizeId ? name + ' หมุนได้รางวัล' : name + ' ได้ภารกิจ',
-        name: seg.label, detail: seg.prizeId ? '🎁 รับของรางวัลได้เลย' : '😆 ทำภารกิจให้ดูหน่อยเร็ว!', tier: seg.tier || '', instant: true
+        kicker: player ? 'วงล้อเลือก...' : seg.prizeId ? 'ได้รางวัล' : 'ได้ภารกิจ',
+        name: player ? name : seg.label, detail: player ? what : '', tier: seg.tier || '', instant: true
       };
       /* result is saved at once; hold a beat so everyone sees where the wheel stopped */
       App.state.pending = info; App.save();
@@ -177,12 +179,16 @@
       });
     }
     btn = h('button.btn.primary.xl', { type: 'button', onclick: spin }, '🎡 หมุนเลย!');
-    var el = h('section.screen', head('🎡 Lucky Wheel'),
-      h('div.card.picker', h('label', 'ผู้เล่น'), playerSelect('wheel-player', wheelPlayer, function (v) { wheelPlayer = v; }),
-        h('label.check', h('input', { type: 'checkbox', checked: wheelPrizes, onchange: function (e) { wheelPrizes = e.target.checked; if (!App.busy) App.render(); } }), ' ใส่ของรางวัล (ปกติ/พิเศษ)'),
-        h('button.btn.ghost.sm', { type: 'button', onclick: function () { if (!App.busy) editDares(); } }, '✏️ แก้ภารกิจ')),
+    var el = h('section.screen', App.backToPlay(), h('h2.title', '🎡 วงล้อนำโชค'),
+      h('div.card.picker.who',
+        h('h3.turn', 'ใครหมุน?'),
+        h('p.hint-dark', 'ไม่เลือกก็ได้ ระบบจะสุ่มคนให้'),
+        App.namePicker(App.state.people, wheelPlayer, function (v) { wheelPlayer = v; }, 'สุ่มคนให้'),
+        h('label.check', h('input', { type: 'checkbox', checked: wheelPrizes, onchange: function (e) { wheelPrizes = e.target.checked; if (!App.busy) App.render(); } }), ' ใส่ของรางวัลบนวงล้อ (ยกเว้นแจ็กพอต)'),
+        h('button.btn.ghost.sm.dark', { type: 'button', onclick: function () { if (!App.busy) editDares(); } }, '✏️ แก้ภารกิจ')),
       list.length >= 2 ? h('div.wheel-wrap', h('div.pointer'), cv, App.img('lek', 'wheel-dog', '')) : h('p.hint', 'เพิ่มภารกิจหรือรางวัลอย่างน้อย 2 อย่างก่อนนะ'),
-      h('div.center', btn));
+      h('div.center', btn),
+      App.prizeBox());
     paint();
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(paint);
     return el;
@@ -391,7 +397,7 @@
     return h('div.card.golden-card',
       h('h3', '✨ Golden Surprise'),
       h('p', 'กล่องทองคำจะโผล่มาแบบสุ่มระหว่างงาน (ทุก 1.5–3 นาที) เพื่อแจกแจ็กพอต'),
-      h('p', 'รางวัลแจ็กพอตคงเหลือ: ', h('b', left), left ? null : ' (เพิ่มได้ที่หน้า “รางวัล”)'),
+      h('p', 'รางวัลแจ็กพอตคงเหลือ: ', h('b', left), left ? null : ' (เพิ่มได้ที่ “ของรางวัล” ในหน้าจับผู้โชคดี)'),
       h('label.switch', h('input', {
         type: 'checkbox', checked: s.settings.golden,
         onchange: function (e) { App.state.settings.golden = e.target.checked; App.save(); App.scheduleGold(); App.render(); }
@@ -405,6 +411,7 @@
   }
 
   App.openGameMenu = function () { game = 'menu'; };
+  App.openGame = function (g) { if (App.busy) return; game = g; App.go('games'); };
   App.views.games = function () {
     if (game === 'find') return findGame();
     if (game === 'wheel') return wheelGame();
@@ -412,11 +419,10 @@
     function card(id, pic, title, text) {
       return h('button.game-card', { type: 'button', onclick: function () { openGame(id); } }, App.img(pic), h('h3', title), h('p', text));
     }
-    return h('section.screen', h('h2.title', '🎮 มินิเกมชิงรางวัลพิเศษ'),
+    return h('section.screen', App.backToPlay(), h('h2.title', '🎮 เกมอื่น ๆ'),
       h('div.game-grid',
-        card('find', 'duo_peek', 'Find Happy & Lek', 'เปิดกล่องปริศนาตามหาน้องหมาที่ซ่อนอยู่'),
-        card('wheel', 'sack', 'Lucky Wheel', 'หมุนวงล้อรับรางวัลหรือภารกิจสุดฮา'),
-        card('catch', 'gift_pile', 'Catch the Gifts', 'รับกล่องของขวัญให้ได้มากที่สุดใน 15 วินาที')),
+        card('find', 'duo_peek', 'ตามหาแฮปปี้กับเล็ก', 'เปิดกล่องปริศนาตามหาน้องหมาที่ซ่อนอยู่'),
+        card('catch', 'gift_pile', 'รับของขวัญ', 'รับกล่องของขวัญให้ได้มากที่สุดใน 15 วินาที')),
       goldenCard());
   };
 })();

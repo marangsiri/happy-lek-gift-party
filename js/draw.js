@@ -123,7 +123,7 @@
 
   /* ---------- gachapon machine ---------- */
   /* turn() decides and saves the result, returning the reveal info, or null if it cannot draw */
-  function gachapon(turn) {
+  function gachapon(turn, label) {
     var balls = [];
     for (var i = 0; i < 22; i++) {
       var row = i < 8 ? 0 : i < 15 ? 1 : i < 20 ? 2 : 3;
@@ -142,14 +142,14 @@
       h('div.gacha-body',
         h('button.knob', { type: 'button', 'aria-label': 'หมุนกาชาปอง', onclick: spin }, h('span')),
         h('div.chute', slot)));
-    var go = h('button.btn.primary.xl', { type: 'button', onclick: spin }, '🔮 หมุนกาชาปอง!');
-    var timers = [];
-    App.leavers.push(function () { timers.forEach(clearTimeout); });
+    var go = h('button.btn.primary.xl', { type: 'button', onclick: spin }, label || '🔮 หมุนกาชาปอง!');
+    var timers = [], rolling = false;
+    App.leavers.push(function () { timers.forEach(clearTimeout); if (rolling) { rolling = false; App.busy = false; } });
     function spin() {
       if (App.busy || App.modalOpen()) return;
       var info = turn();
       if (!info) return;
-      App.busy = true;
+      App.busy = true; rolling = true;
       info.style = L.pick(COLORS);
       remember(info);
       go.disabled = true;
@@ -163,7 +163,7 @@
         timers.push(setTimeout(function () {
           Sound.play('thud'); machine.classList.add('bump'); slot.appendChild(h('b.bang', 'ปึ้ง!'));
         }, 450));
-        timers.push(setTimeout(function () { App.reveal(info); }, 1500));
+        timers.push(setTimeout(function () { rolling = false; App.reveal(info); }, 1500));
       }, 1900));
     }
     return h('div.gacha-wrap', machine, go);
@@ -221,28 +221,25 @@
       return wrap;
     }
 
-    if (x.givers.indexOf(giverSel) < 0) giverSel = '';
+    if (x.givers.indexOf(giverSel) < 0) giverSel = x.givers[0];
     var people = s.people.filter(function (p) { return x.givers.indexOf(p.id) >= 0; });
-    function hintText() { return giverSel ? '👉 ' + App.nameOf(giverSel) + ' หมุนกาชาปองได้เลย!' : 'เลือกชื่อคนจับก่อน แล้วค่อยหมุนนะคะ'; }
-    var hint = h('p.hint', hintText());
-    wrap.appendChild(h('div.card.picker',
-      h('label', { for: 'giver' }, '🙋 ใครเป็นคนหมุน?'),
-      h('select', {
-        id: 'giver', onchange: function (e) {
-          giverSel = e.target.value; Sound.play('click'); hint.textContent = hintText();
-          if (giverSel) App.say('lek', App.nameOf(giverSel) + ' มาเลยครับ!', 'excited');
-        }
-      }, App.options(people, giverSel, null, '— เลือกชื่อ —'))));
-    wrap.appendChild(hint);
+    var turn = h('h3.turn', 'ตาของ ', h('em', App.nameOf(giverSel)));
+    wrap.appendChild(h('div.card.picker.who',
+      turn,
+      h('p.hint-dark', 'ไม่ใช่คนนี้? แตะชื่อตัวเองได้เลย'),
+      App.namePicker(people, giverSel, function (id) {
+        giverSel = id; turn.lastChild.textContent = App.nameOf(id);
+        var b = wrap.querySelector('.gacha-wrap > .btn'); if (b) b.textContent = '🔮 ' + App.nameOf(id) + ' หมุนเลย!';
+        App.say('lek', App.nameOf(id) + ' มาเลยครับ!', 'excited');
+      })));
     wrap.appendChild(gachapon(function () {
-      if (!giverSel) { Sound.play('nope'); App.toast('เลือกชื่อผู้จับฉลากก่อนค่ะ'); App.say('happy', 'บอกหนูก่อนว่าใครจะหมุนคะ', 'shock'); return null; }
       var giver = giverSel, r = L.drawExchange(App.state, giver);
       if (r.error) { App.toast(r.error); return null; }
       var g = App.nameOf(giver), to = App.nameOf(r.pair.recipientId);
       App.log('แลกของขวัญ', g, 'ให้ของขวัญ → ' + to);
       giverSel = '';
       return { kicker: 'เฮ้ ' + g + '! คุณได้...', name: to, detail: '🎁 เตรียมมอบของขวัญให้คนนี้ได้เลย' };
-    }));
+    }, '🔮 ' + App.nameOf(giverSel) + ' หมุนเลย!'));
     if (s.pairs.length) wrap.appendChild(restart());
     return wrap;
   }
@@ -250,35 +247,39 @@
   function luckyPanel() {
     var s = App.state, pool = L.luckyPool(s);
     var prizes = L.livePrizes(s);
-    if (prizeSel === null || (prizeSel && !prizes.some(function (p) { return p.id === prizeSel; }))) {
-      var first = L.inStock(s)[0];
-      prizeSel = first ? first.id : null;
-    }
+    /* prizeSel: null = follow the first prize in stock, '' = the host chose "no prize" */
+    var picked = prizes.filter(function (p) { return p.id === prizeSel; })[0];
+    if (prizeSel && (!picked || L.remaining(s, picked) <= 0)) prizeSel = null;
+    var first = L.inStock(s)[0];
+    var sel = prizeSel !== null ? prizeSel : first ? first.id : prizes.length ? null : '';
     var wrap = h('div');
-    wrap.appendChild(h('div.stats', stat('ผู้เข้าร่วม', s.people.length), stat('มีสิทธิ์ลุ้น', pool.length),
+    wrap.appendChild(h('div.stats', stat('ลงทะเบียน', s.people.length), stat('มีสิทธิ์ลุ้น', pool.length),
       stat('รางวัลคงเหลือ', prizes.reduce(function (n, p) { return n + L.remaining(s, p); }, 0))));
     if (!s.people.length) { wrap.appendChild(needPeople(1)); return wrap; }
-    wrap.appendChild(h('div.card.picker',
-      h('label', { for: 'prize' }, '🏆 รางวัลรอบนี้'),
-      h('select', { id: 'prize', onchange: function (e) { prizeSel = e.target.value; App.render(); } },
-        h('option', { value: '' }, 'ของรางวัลทั่วไป (ไม่ตัดสต็อก)'),
-        prizes.map(function (p) {
-          var left = L.remaining(s, p);
-          return h('option', { value: p.id, selected: p.id === prizeSel, disabled: left <= 0 },
-            (p.tier === 'jackpot' ? '💎 ' : p.tier === 'special' ? '⭐ ' : '🎁 ') + p.name + ' — เหลือ ' + left);
-        })),
+    function prizeChip(id, label, disabled) {
+      return h('button.seg', {
+        type: 'button', class: id === sel ? 'on' : '', disabled: disabled,
+        onclick: function () { if (App.busy) return; prizeSel = id; Sound.play('click'); App.render(); }
+      }, label);
+    }
+    wrap.appendChild(h('div.card.picker.who',
+      h('h3.turn', 'รอบนี้ลุ้นอะไร?'),
+      h('div.chips', prizes.map(function (p) {
+        var left = L.remaining(s, p);
+        return prizeChip(p.id, p.name + ' (เหลือ ' + left + ')', left <= 0);
+      }), prizeChip('', 'ไม่ระบุรางวัล', false)),
       h('label.check', h('input', {
         type: 'checkbox', checked: s.settings.repeat,
-        onchange: function (e) { App.state.settings.repeat = e.target.checked; App.save(); App.render(); }
-      }), ' ให้คนเดิมรับรางวัลซ้ำได้')));
+        onchange: function (e) { if (App.busy) { e.target.checked = !e.target.checked; return; } App.state.settings.repeat = e.target.checked; App.save(); App.render(); }
+      }), ' คนเดิมได้ซ้ำได้')));
 
-    var prize = prizes.filter(function (p) { return p.id === prizeSel; })[0];
-    var block = !pool.length ? 'ทุกคนได้รางวัลครบแล้ว เปิด “รับซ้ำได้” หรือเริ่มเล่นใหม่'
-      : prize && L.remaining(s, prize) <= 0 ? 'รางวัล “' + prize.name + '” หมดแล้ว เลือกรางวัลอื่นนะคะ' : '';
-    wrap.appendChild(h('p.hint', block || '👉 หมุนกาชาปองหาผู้โชคดีกัน!'));
+    var prize = prizes.filter(function (p) { return p.id === sel; })[0];
+    var block = !pool.length ? 'ทุกคนได้รางวัลครบแล้ว ติ๊ก “คนเดิมได้ซ้ำได้” หรือกดเริ่มเล่นใหม่'
+      : sel === null ? 'รางวัลหมดแล้ว เพิ่มจำนวนที่ “ของรางวัล” ด้านล่างได้เลย' : '';
+    wrap.appendChild(h('p.hint', block || '👇 กดหมุนได้เลย!'));
     wrap.appendChild(gachapon(function () {
       if (block) { Sound.play('nope'); App.toast(block); App.say('lek', block, 'shock'); return null; }
-      var r = L.drawLucky(App.state, prizeSel || '');
+      var r = L.drawLucky(App.state, sel || '');
       if (r.error) { App.toast(r.error); return null; }
       App.log('Lucky Draw', r.person.name, prize ? prize.name : 'ของรางวัลทั่วไป', prize ? prize.tier : '');
       return {
@@ -292,6 +293,7 @@
         prizeSel = null; App.log('เริ่มใหม่', 'Lucky Draw', 'คืนรางวัลแล้ว');
       }));
     }
+    wrap.appendChild(App.prizeBox());
     return wrap;
   }
 
@@ -319,22 +321,26 @@
             App.save(); App.render(); Sound.play('gold');
             App.say('happy', 'ซ่อนรางวัลเรียบร้อย! เลือกกันได้เลยค่ะ', 'excited');
           }
-        }, '🎁 จัดกล่อง') : h('button.btn.primary', { type: 'button', onclick: function () { App.go('prizes'); } }, '🏆 ไปเพิ่มรางวัลก่อน')));
+        }, '🎁 จัดกล่อง') : h('p', h('b', 'เพิ่มของรางวัลด้านล่างก่อนนะคะ 👇'))));
+      wrap.appendChild(App.prizeBox());
       return wrap;
     }
 
     boxPlayer = alive(boxPlayer);
     var used = {};
     round.boxes.forEach(function (b) { if (b.personId) used[b.personId] = 1; });
-    if (used[boxPlayer]) boxPlayer = '';
     var waiting = s.people.filter(function (p) { return !used[p.id]; });
+    if (used[boxPlayer] || !boxPlayer) boxPlayer = waiting.length ? waiting[0].id : '';
     var found = round.boxes.filter(function (b) { return b.personId && b.prizeId; }).length;
     var closed = round.boxes.filter(function (b) { return !b.personId; }).length;
-    wrap.appendChild(h('div.stats', stat('รางวัลซ่อนอยู่', round.hidden), stat('เจอแล้ว', found), stat('กล่องที่ยังปิด', closed)));
-    wrap.appendChild(h('div.card.picker',
-      h('label', { for: 'box-player' }, '🙋 ใครเลือกกล่อง?'),
-      h('select', { id: 'box-player', onchange: function (e) { boxPlayer = e.target.value; Sound.play('click'); } },
-        App.options(waiting, boxPlayer, null, waiting.length ? '— เลือกชื่อ —' : 'เลือกครบทุกคนแล้ว'))));
+    wrap.appendChild(h('div.stats', stat('รางวัลที่ยังลุ้นได้', L.livePrizes(s).reduce(function (n, p) {
+      return n + Math.min(round.boxes.filter(function (b) { return !b.personId && b.prizeId === p.id; }).length, Math.max(0, L.remaining(s, p)));
+    }, 0)), stat('เจอแล้ว', found), stat('กล่องที่ยังปิด', closed)));
+    if (waiting.length) {
+      var turn = h('h3.turn', 'ตาของ ', h('em', App.nameOf(boxPlayer)), ' เลือก 1 กล่อง');
+      wrap.appendChild(h('div.card.picker.who', turn,
+        App.namePicker(waiting, boxPlayer, function (id) { boxPlayer = id; turn.childNodes[1].textContent = App.nameOf(id); })));
+    } else wrap.appendChild(h('p.hint', 'เลือกครบทุกคนแล้ว 🎉'));
 
     var timers = [];
     App.leavers.push(function () { timers.forEach(clearTimeout); });
@@ -395,15 +401,9 @@
 
   App.views.draw = function () {
     var mode = App.state.settings.drawMode;
-    function tab(id, text) {
-      return h('button.seg', {
-        type: 'button', class: mode === id ? 'on' : '', 'aria-pressed': String(mode === id),
-        onclick: function () { if (App.busy) return; App.state.settings.drawMode = id; App.save(); Sound.play('click'); App.render(); }
-      }, text);
-    }
     return h('section.screen',
-      h('h2.title', mode === 'boxes' ? '🎁 กล่องลุ้นรางวัล' : '🔮 กาชาปองลุ้นโชค'),
-      h('div.segs', tab('exchange', 'แลกของขวัญ'), tab('lucky', 'Lucky Draw'), tab('boxes', 'กล่องลุ้นรางวัล')),
+      App.backToPlay(),
+      h('h2.title', mode === 'boxes' ? '🎁 เลือกกล่องลุ้นรางวัล' : mode === 'lucky' ? '🏆 จับผู้โชคดี' : '🔮 แลกของขวัญ'),
       mode === 'boxes' ? boxPanel() : mode === 'lucky' ? luckyPanel() : exchangePanel());
   };
 })();
