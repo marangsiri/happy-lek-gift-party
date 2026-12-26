@@ -36,7 +36,7 @@
       App.say('happy', 'หนูกับเล็กซ่อนแล้ว หาให้เจอนะคะ', 'excited');
     }
     function cell(i, style) {
-      var btn = h('button.box-btn', { type: 'button', 'aria-label': 'กล่องที่ ' + (i + 1) }, App.giftBox(style));
+      var btn = h('button.box-btn', { type: 'button', 'aria-label': 'กล่องที่ ' + (i + 1) }, App.giftBox(style), h('span.num', i + 1));
       btn.addEventListener('click', function () {
         if (round.over || btn.disabled || App.modalOpen()) return;
         btn.disabled = true;
@@ -75,7 +75,7 @@
         App.say('lek', 'พวกเราอยู่ตรงนี้ครับ ฮิฮิ', 'happyj');
       }
     }
-    var el = h('section.screen', head('🔍 Find Happy & Lek'),
+    var el = h('section.screen', head('🔍 ตามหาแฮปปี้กับเล็ก'),
       h('div.card.picker', h('label', 'ผู้เล่น'), playerSelect('find-player', findPlayer, function (v) { findPlayer = v; }, 'ไม่ระบุ'),
         h('button.btn.primary', { type: 'button', onclick: function () { Sound.play('click'); start(); } }, '🔄 เริ่มใหม่')),
       msg, grid);
@@ -194,150 +194,6 @@
     return el;
   }
 
-  /* ---------------- Catch the Gifts ---------------- */
-  var catchPlayer = '', catchDog = 'happy';
-  function catchGame() {
-    catchPlayer = alive(catchPlayer);
-    var W = 800, H = 1000, cv = h('canvas.catch', { width: W, height: H, 'aria-label': 'สนามรับของขวัญ' });
-    var c = cv.getContext('2d');
-    var run = null, raf = 0, keys = {};
-    var dogs = { happy: new Image(), lek: new Image() };
-    dogs.happy.src = 'assets/happy.webp'; dogs.lek.src = 'assets/lek.webp';
-    var overlay = h('div.catch-over'), hud = h('div.hud');
-
-    function gift(x, y, s, kind, rot) {
-      var col = { red: ['#d7263d', '#ffd86b'], pink: ['#ff7aa2', '#fff'], green: ['#1f8a57', '#ffd86b'], gold: ['#f7c23c', '#d7263d'] }[kind];
-      c.save(); c.translate(x, y); c.rotate(rot);
-      if (kind === 'gold') { c.shadowColor = '#fff3a0'; c.shadowBlur = 30; }
-      c.fillStyle = col[0]; c.fillRect(-s / 2, -s / 3, s, s * 0.78); c.fillRect(-s * 0.57, -s / 2, s * 1.14, s * 0.24);
-      c.shadowBlur = 0; c.fillStyle = col[1]; c.fillRect(-s * 0.09, -s / 2, s * 0.18, s * 0.95);
-      c.beginPath(); c.ellipse(-s * 0.17, -s * 0.6, s * 0.18, s * 0.11, 0.5, 0, 7); c.ellipse(s * 0.17, -s * 0.6, s * 0.18, s * 0.11, -0.5, 0, 7); c.fill();
-      c.restore();
-    }
-    function paint() {
-      c.clearRect(0, 0, W, H);
-      if (!run) return;
-      run.items.forEach(function (g) { gift(g.x, g.y, g.s, g.kind, g.rot); });
-      var img = dogs[catchDog];
-      if (img.complete && img.naturalWidth) {
-        var w = 190, hh = w * img.naturalHeight / img.naturalWidth;
-        c.drawImage(img, run.x - w / 2, H - hh - 6, w, hh);
-      }
-      c.font = '700 46px Mali, sans-serif'; c.textAlign = 'center';
-      run.pops.forEach(function (p) { c.fillStyle = 'rgba(255,240,170,' + Math.max(0, p.life * 2) + ')'; c.fillText(p.text, p.x, p.y); });
-    }
-    function step(now) {
-      if (!run) return;
-      var dt = Math.min(0.05, Math.max(0, (now - run.last) / 1000)); run.last = now;
-      var left = Math.max(0, (run.end - now) / 1000);
-      if (keys.ArrowLeft) run.x -= 900 * dt;
-      if (keys.ArrowRight) run.x += 900 * dt;
-      run.x = Math.max(95, Math.min(W - 95, run.x));
-      run.spawn -= dt;
-      if (run.spawn <= 0) {
-        run.spawn = 0.28 + Math.random() * 0.2;
-        var gold = Math.random() < 0.09;
-        run.items.push({
-          x: 60 + Math.random() * (W - 120), y: -50, s: gold ? 70 : 78, rot: (Math.random() - 0.5) * 0.6,
-          vy: (gold ? 560 : 340 + Math.random() * 180) + (15 - left) * 14, vr: (Math.random() - 0.5) * 1.6,
-          kind: gold ? 'gold' : L.pick(['red', 'pink', 'green'])
-        });
-      }
-      run.items = run.items.filter(function (g) {
-        g.y += g.vy * dt; g.rot += g.vr * dt;
-        if (g.y > H - 300 && g.y < H - 70 && Math.abs(g.x - run.x) < 120) {
-          var pts = g.kind === 'gold' ? 5 : 1;
-          run.score += pts; run.pops.push({ x: g.x, y: g.y, text: '+' + pts, life: 0.6 });
-          Sound.play(g.kind === 'gold' ? 'gold' : 'catchIt');
-          return false;
-        }
-        return g.y < H + 60;
-      });
-      run.pops = run.pops.filter(function (p) { p.life -= dt; p.y -= 90 * dt; return p.life > 0; });
-      hud.textContent = '⏱ ' + Math.ceil(left) + ' วิ    🎁 ' + run.score + ' คะแนน';
-      paint();
-      if (left <= 0) return finish();
-      raf = requestAnimationFrame(step);
-    }
-    function start() {
-      if (App.busy || App.modalOpen()) return;
-      App.busy = true;
-      overlay.hidden = false; overlay.textContent = '';
-      var n = 3, cd = h('div.count.pulse', n);
-      overlay.appendChild(cd); Sound.play('beep');
-      var iv = setInterval(function () {
-        n--;
-        if (n > 0) { cd.textContent = n; Sound.play('beep'); return; }
-        clearInterval(iv);
-        overlay.hidden = true;
-        var now = performance.now();
-        run = { x: W / 2, items: [], pops: [], score: 0, spawn: 0, last: now, end: now + 15000, player: catchPlayer };
-        Sound.play('bark');
-        raf = requestAnimationFrame(step);
-      }, 650);
-      stopCd = function () { clearInterval(iv); };
-      cv.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
-    var stopCd = function () {};
-    function finish() {
-      App.sync();
-      var score = run.score;
-      var name = run.player ? App.nameOf(run.player) : 'ผู้เล่น';
-      run = null; App.busy = false; paint();
-      App.state.scores.push({ name: name, score: score, ts: Date.now() });
-      App.state.scores.sort(function (a, b) { return b.score - a.score; });
-      App.state.scores.length = Math.min(App.state.scores.length, 10);
-      App.log('Catch the Gifts', name, 'ได้ ' + score + ' คะแนน'); App.save();
-      Sound.play('fanfare'); Sound.play('applause'); App.FX.cannons();
-      App.say(catchDog, score >= 25 ? 'สุดยอดมากกก!' : 'เก่งมากเลย ลองอีกรอบไหม', 'excited');
-      overlay.hidden = false; overlay.textContent = '';
-      overlay.appendChild(h('div.center',
-        h('div.big-score', score), h('p', name + ' ได้ ' + score + ' คะแนน!'),
-        h('button.btn.primary.xl', { type: 'button', onclick: start }, 'เล่นอีกครั้ง'),
-        board()));
-    }
-    function board() {
-      if (!App.state.scores.length) return null;
-      return h('ol.board', App.state.scores.slice(0, 5).map(function (s) { return h('li', h('span', s.name), h('b', s.score)); }));
-    }
-    function move(e) {
-      if (!run) return;
-      var r = cv.getBoundingClientRect();
-      run.x = (e.clientX - r.left) / r.width * W;
-      e.preventDefault();
-    }
-    cv.addEventListener('pointerdown', move);
-    cv.addEventListener('pointermove', move);
-    function key(e) {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      keys[e.key] = e.type === 'keydown'; if (run) e.preventDefault();
-    }
-    addEventListener('keydown', key); addEventListener('keyup', key);
-    App.leavers.push(function () {
-      cancelAnimationFrame(raf); stopCd(); run = null; App.busy = false;
-      removeEventListener('keydown', key); removeEventListener('keyup', key);
-    });
-
-    overlay.appendChild(h('div.center', h('p', 'ลากนิ้ว/เมาส์ หรือกดลูกศร ซ้าย-ขวา เพื่อรับของขวัญ'),
-      h('p', 'กล่องทอง = 5 คะแนน · มีเวลา 15 วินาที'),
-      h('button.btn.primary.xl', { type: 'button', onclick: start }, '▶ เริ่มเกม'), board()));
-    function dogBtn(id) {
-      return h('button.seg', {
-        type: 'button', class: catchDog === id ? 'on' : '',
-        onclick: function (e) {
-          if (App.busy) return;
-          catchDog = id; Sound.play('bark');
-          Array.prototype.forEach.call(e.currentTarget.parentNode.children, function (b) { b.classList.remove('on'); });
-          e.currentTarget.classList.add('on');
-        }
-      }, id === 'happy' ? '🎀 แฮปปี้' : '💙 เล็ก');
-    }
-    return h('section.screen', head('🧺 Catch the Gifts'),
-      h('div.card.picker', h('label', 'ผู้เล่น'), playerSelect('catch-player', catchPlayer, function (v) { catchPlayer = v; }, 'ไม่ระบุ'),
-        h('div.segs.sm', dogBtn('happy'), dogBtn('lek'))),
-      h('div.catch-wrap', hud, cv, overlay));
-  }
-
   /* ---------------- Golden Surprise ---------------- */
   var goldTimer = 0;
   function jackpots() { return L.inStock(App.state, ['jackpot']); }
@@ -415,14 +271,14 @@
   App.views.games = function () {
     if (game === 'find') return findGame();
     if (game === 'wheel') return wheelGame();
-    if (game === 'catch') return catchGame();
+    if (game === 'catch') return App.arGame(head('🖐️ จับของขวัญ AR'));
     function card(id, pic, title, text) {
       return h('button.game-card', { type: 'button', onclick: function () { openGame(id); } }, App.img(pic), h('h3', title), h('p', text));
     }
     return h('section.screen', App.backToPlay(), h('h2.title', '🎮 เกมอื่น ๆ'),
       h('div.game-grid',
         card('find', 'duo_peek', 'ตามหาแฮปปี้กับเล็ก', 'เปิดกล่องปริศนาตามหาน้องหมาที่ซ่อนอยู่'),
-        card('catch', 'gift_pile', 'รับของขวัญ', 'รับกล่องของขวัญให้ได้มากที่สุดใน 15 วินาที')),
+        card('catch', 'gift_pile', 'จับของขวัญ AR', 'เปิดกล้อง ใช้ 2 มือจับ ใครได้คะแนนมากสุดใน 20 วินาทีชนะ')),
       goldenCard());
   };
 })();
