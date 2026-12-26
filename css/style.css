@@ -475,3 +475,14 @@ select { font-size: 1.3rem; min-height: 3.4rem; }
   .prize-box li .name { flex: 1 1 55%; }
 }
 .logo .l2 { line-height: 1.6; padding: .15em .4rem 0; }
+
+/* ---------- big cute numbers on the front of boxes ---------- */
+.box-btn .num { position: absolute; left: 50%; top: 62%; transform: translate(-50%, -50%); z-index: 2; display: grid; place-items: center; min-width: 2.4rem; height: 2.4rem; padding: 0 .3rem; border-radius: 2rem; background: #fff8e7; border: 3px solid var(--gold); color: var(--red); font-family: 'Mali', var(--display); font-weight: 700; font-size: 1.5rem; line-height: 1; box-shadow: 0 2px 6px rgba(0,0,0,.35); pointer-events: none; }
+.box-btn .gift.open ~ .num, .box-btn:has(.peek, .empty-mark) .num { top: 1.2rem; left: 1.2rem; z-index: 4; font-size: 1.1rem; min-width: 1.9rem; height: 1.9rem; }
+
+/* ---------- AR catch ---------- */
+.catch.ar { aspect-ratio: auto; height: auto; }
+.ar-wrap { max-width: 64rem; min-height: 26rem; display: grid; align-content: center; }
+.ar-bar { text-align: center; margin: .5rem 0 0; }
+.ar-wrap .catch-over p { margin: .25rem 0; }
+.board li { font-size: 1.2rem; }
