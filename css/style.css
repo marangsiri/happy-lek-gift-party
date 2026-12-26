@@ -486,3 +486,19 @@ select { font-size: 1.3rem; min-height: 3.4rem; }
 .ar-bar { text-align: center; margin: .5rem 0 0; }
 .ar-wrap .catch-over p { margin: .25rem 0; }
 .board li { font-size: 1.2rem; }
+
+/* winner pop-up after the sword game */
+.win { text-align: center; overflow: hidden; min-height: 17rem; display: grid; align-content: center; }
+.win p { margin: .2rem 0; }
+.win-wait { font-size: 5rem; animation: winShake .18s linear infinite; }
+.win-cup { position: relative; height: 9rem; display: grid; place-items: center; }
+.win-cup::before { content: ''; position: absolute; width: 17rem; height: 17rem; left: calc(50% - 8.5rem); top: calc(50% - 8.5rem); border-radius: 50%; background: repeating-conic-gradient(rgba(245,184,46,.45) 0 12deg, transparent 12deg 30deg); -webkit-mask: radial-gradient(#000 20%, transparent 70%); mask: radial-gradient(#000 20%, transparent 70%); animation: winSpin 9s linear infinite; }
+.win-cup span { position: relative; font-size: 7rem; line-height: 1.1; animation: winPop .7s cubic-bezier(.3,1.8,.5,1) both; }
+.win-kicker { font-family: var(--display); font-weight: 700; font-size: 1.3rem; }
+.win-name { font-family: var(--display); font-weight: 700; font-size: clamp(2.2rem, 9vw, 3.4rem); line-height: 1.3; color: var(--red); text-shadow: 0 4px 0 var(--gold2); overflow-wrap: anywhere; animation: winPop .7s .25s cubic-bezier(.3,1.8,.5,1) both; }
+.win-score { font-family: var(--display); font-size: 1.4rem; }
+.win-row { font-size: 1.15rem; }
+.win-mine { opacity: .75; }
+@keyframes winPop { from { transform: scale(.1) rotate(-20deg); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes winSpin { to { transform: rotate(360deg); } }
+@keyframes winShake { 50% { transform: rotate(14deg) scale(1.08); } }
