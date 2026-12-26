@@ -1,4 +1,4 @@
-/* AR mini game: catch floating boxes with both hands in front of the camera.
+/* AR mini game: each hand holds a sword; swing fast to slice the falling gift boxes.
    The picture is only shown on screen. It is never recorded, saved or sent anywhere. */
 (function () {
   'use strict';
@@ -50,15 +50,15 @@
     if (!App.state.people.some(function (p) { return p.id === player; })) player = nextPlayer();
     var video = h('video', { playsinline: true, autoplay: true });
     video.muted = true;
-    var cv = h('canvas.catch.ar', { width: 640, height: 480, 'aria-label': 'ภาพจากกล้องและกล่องของขวัญ' });
+    var cv = h('canvas.catch.ar', { width: 640, height: 480, 'aria-label': 'ภาพจากกล้อง ดาบ และกล่องของขวัญ' });
     var c = cv.getContext('2d');
-    var hud = h('div.hud', '🖐️ ใช้ได้ 2 มือ · ' + SECONDS + ' วินาที');
+    var hud = h('div.hud', '⚔️ ดาบ 2 มือ · ' + SECONDS + ' วินาที');
     var overlay = h('div.catch-over');
     var bar = h('div.ar-bar');
     var wrap = h('div.catch-wrap.ar-wrap', hud, cv, overlay);
     var who = h('div.card.picker.who'), turn, board = h('div');
     var stream = null, detector = null, touchMode = false, dead = false;
-    var raf = 0, last = 0, lastTime = -1, hands = [], run = null, cdTimer = 0;
+    var raf = 0, last = 0, lastTime = -1, blades = [], fingers = {}, run = null, cdTimer = 0;
     var dogs = new Image(); dogs.src = 'assets/duo_peek.webp';
 
     function drawPicker() {
@@ -80,7 +80,7 @@
         h('button.btn.ghost.sm.dark', {
           type: 'button', onclick: function () {
             if (App.busy) return;
-            App.confirm('เริ่มแข่งรอบใหม่?', 'ล้างคะแนนเกมจับของขวัญทั้งหมด', 'เริ่มใหม่', function () {
+            App.confirm('เริ่มแข่งรอบใหม่?', 'ล้างคะแนนเกมฟันของขวัญทั้งหมด', 'เริ่มใหม่', function () {
               App.state.scores = []; player = ''; App.save(); App.render();
             });
           }
@@ -94,7 +94,7 @@
     function intro(problem) {
       say([
         problem ? h('p', h('b', problem)) : null,
-        h('p', 'ยกมือจับของที่ลอยมา ภายใน ' + SECONDS + ' วินาที'),
+        h('p', 'มือคือดาบ! เหวี่ยงเร็ว ๆ ฟันของที่ตกลงมา ภายใน ' + SECONDS + ' วินาที'),
         h('p', '🎁 กล่องของขวัญ +1'),
         h('p', '🐶 กล่องแฮปปี้กับเล็ก +5'),
         h('p', '💣 กล่องระเบิด −2'),
@@ -103,7 +103,7 @@
     }
     function stopCamera() {
       if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
-      stream = null; video.srcObject = null; hands = [];
+      stream = null; video.srcObject = null; blades = []; fingers = {};
     }
     function closeAll() {
       cancelAnimationFrame(raf); clearInterval(cdTimer);
@@ -114,8 +114,8 @@
       bar.textContent = '';
       bar.appendChild(h('button.btn.ghost.sm', { type: 'button', onclick: function () { closeAll(); bar.textContent = ''; c.clearRect(0, 0, cv.width, cv.height); intro(); } }, '📷 ปิดกล้อง'));
       say([
-        h('p', h('b', touchMode ? 'เล่นแบบแตะหน้าจอ (ใช้หลายนิ้วได้)' : 'ถอยให้กล้องเห็นตัว แล้วยกมือโบกดู')),
-        h('button.btn.primary.xl', { type: 'button', onclick: countdown }, '▶ เริ่มจับ ' + SECONDS + ' วินาที')
+        h('p', h('b', touchMode ? 'ลากนิ้วบนจอเร็ว ๆ เพื่อฟัน (ใช้หลายนิ้วได้)' : 'ถอยให้กล้องเห็นตัว แล้วลองเหวี่ยงดาบดู')),
+        h('button.btn.primary.xl', { type: 'button', onclick: countdown }, '▶ เริ่มฟัน ' + SECONDS + ' วินาที')
       ]);
       cancelAnimationFrame(raf); last = performance.now(); raf = requestAnimationFrame(frame);
     }
@@ -130,8 +130,8 @@
     function openCamera() {
       if (App.busy) return;
       Sound.play('click');
-      say([h('p', h('b', 'กำลังเปิดกล้องและระบบจับมือ...')), h('p', 'ครั้งแรกอาจใช้เวลาสักครู่ กรุณากด “อนุญาต” ใช้กล้อง')]);
-      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { useTouch('เครื่องนี้เปิดกล้องไม่ได้ เล่นแบบแตะจอแทน'); return; }
+      say([h('p', h('b', 'กำลังเปิดกล้องและระบบมองมือ...')), h('p', 'ครั้งแรกอาจใช้เวลาสักครู่ กรุณากด “อนุญาต” ใช้กล้อง')]);
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { useTouch('เครื่องนี้เปิดกล้องไม่ได้ ลากนิ้วฟันแทน'); return; }
       navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 960 } }, audio: false }).then(function (s) {
         if (dead) { s.getTracks().forEach(function (t) { t.stop(); }); return null; }
         stream = s; video.srcObject = s;
@@ -140,10 +140,10 @@
           return App.loadHands().then(function (d) {
             if (dead || !stream) return;
             detector = d; touchMode = false; ready();
-          }, function () { if (!dead) useTouch('โหลดระบบจับมือไม่ได้ (ต้องต่ออินเทอร์เน็ต) เล่นแบบแตะจอแทน'); });
+          }, function () { if (!dead) useTouch('โหลดระบบมองมือไม่ได้ (ต้องต่ออินเทอร์เน็ต) ลากนิ้วฟันแทน'); });
         });
       }).catch(function () {
-        if (!dead) { stopCamera(); intro('เปิดกล้องไม่ได้ ลองกดอนุญาตกล้องในเบราว์เซอร์ หรือ'); overlay.firstChild.appendChild(h('button.btn.ghost.dark', { type: 'button', onclick: function () { useTouch('เล่นแบบแตะจอ'); } }, '👆 เล่นแบบแตะจอ')); }
+        if (!dead) { stopCamera(); intro('เปิดกล้องไม่ได้ ลองกดอนุญาตกล้องในเบราว์เซอร์ หรือ'); overlay.firstChild.appendChild(h('button.btn.ghost.dark', { type: 'button', onclick: function () { useTouch('ลากนิ้วเพื่อฟัน'); } }, '👆 เล่นแบบลากนิ้วฟัน')); }
       });
     }
 
@@ -159,7 +159,7 @@
         if (n > 0) { cd.textContent = n; Sound.play('beep'); return; }
         clearInterval(cdTimer);
         overlay.hidden = true;
-        run = { items: [], pops: [], score: 0, spawn: 0, end: performance.now() + SECONDS * 1000, player: player };
+        run = { items: [], pops: [], bits: [], sparks: [], cheers: [], score: 0, spawn: 0, end: performance.now() + SECONDS * 1000, player: player };
         Sound.play('bark');
       }, 700);
     }
@@ -167,11 +167,11 @@
     function spawn() {
       var W = cv.width, H = cv.height, size = Math.min(W, H) * 0.2, r = Math.random();
       var kind = r < 0.14 ? 'dogs' : r < 0.4 ? 'bomb' : 'gift';
-      var speed = H * (0.2 + Math.random() * 0.16);
+      var speed = H * (0.42 + Math.random() * 0.24);
       run.items.push({
         kind: kind, s: kind === 'dogs' ? size * 1.25 : size,
-        x: size + Math.random() * (W - size * 2), y: H + size / 2,
-        vy: -speed, phase: Math.random() * 7, color: L.pick(['#d7263d', '#ff7aa2', '#1f8a57', '#f2b62b'])
+        x: size + Math.random() * (W - size * 2), y: -size / 2,
+        vy: speed, phase: Math.random() * 7, color: L.pick(['#d7263d', '#ff7aa2', '#1f8a57', '#f2b62b'])
       });
     }
     function drawItem(g) {
@@ -199,19 +199,132 @@
       }
       c.restore();
     }
-    function touched(g) {
-      var reach = g.s * 0.5;
-      return hands.some(function (points) {
-        return points.some(function (p) { return Math.abs(p.x - g.x) < reach && Math.abs(p.y - g.y) < reach; });
+    /* a blade's sweep: distance from a point to the line it travelled */
+    function near(px, py, a, b, reach) {
+      var dx = b.x - a.x, dy = b.y - a.y, len = dx * dx + dy * dy;
+      var t = len ? Math.max(0, Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / len)) : 0;
+      return Math.hypot(px - a.x - dx * t, py - a.y - dy * t) < reach;
+    }
+    function mid(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+    /* cuts only while moving fast, so a hand held still scores nothing */
+    function swing(p, q, secs) {
+      if (!run) return;
+      var unit = Math.min(cv.width, cv.height), dt = Math.max(1 / 120, secs);
+      var grip = Math.hypot(q.grip.x - p.grip.x, q.grip.y - p.grip.y) / dt / unit;
+      var tip = Math.hypot(q.tip.x - p.tip.x, q.tip.y - p.tip.y) / dt / unit;
+      if (touchMode ? tip < 0.8 : grip < 1.1 && tip < 1.8) return;
+      var lines = [[p.tip, q.tip], [p.grip, q.grip], [mid(p.grip, p.tip), mid(q.grip, q.tip)], [q.grip, q.tip]];
+      var angle = Math.atan2(q.tip.y - p.tip.y, q.tip.x - p.tip.x);
+      run.items = run.items.filter(function (g) {
+        var hit = lines.some(function (l) { return near(g.x, g.y, l[0], l[1], g.s * 0.45); });
+        if (hit) slice(g, angle);
+        return !hit;
       });
     }
-    function grab(g) {
+    /* follow each hand from the last camera frame to this one */
+    function track(found, now) {
+      var unit = Math.min(cv.width, cv.height), pairs = [], used = [], done = [];
+      found.forEach(function (f, i) {
+        blades.forEach(function (b, j) {
+          var d = Math.hypot(f.grip.x - b.grip.x, f.grip.y - b.grip.y);
+          if (d < unit * 0.6 && now - b.t < 250) pairs.push({ i: i, j: j, d: d });
+        });
+      });
+      pairs.sort(function (a, b) { return a.d - b.d; }).forEach(function (p) {
+        if (done[p.i] || used[p.j]) return;
+        done[p.i] = blades[p.j]; used[p.j] = true;
+      });
+      blades = found.map(function (f, i) {
+        var old = done[i];
+        f.t = now; f.trail = old ? old.trail : [];
+        f.trail.push({ x: f.tip.x, y: f.tip.y, t: now });
+        if (old) swing(old, f, (now - old.t) / 1000);
+        return f;
+      });
+    }
+    function drawTrail(list, now) {
+      var unit = Math.min(cv.width, cv.height);
+      while (list.length && now - list[0].t > 180) list.shift();
+      c.lineCap = 'round';
+      for (var i = 1; i < list.length; i++) {
+        var fresh = Math.max(0, 1 - (now - list[i].t) / 180);
+        c.strokeStyle = 'rgba(190,240,255,' + (fresh * 0.85).toFixed(2) + ')';
+        c.lineWidth = unit * 0.035 * fresh + 1;
+        c.beginPath(); c.moveTo(list[i - 1].x, list[i - 1].y); c.lineTo(list[i].x, list[i].y); c.stroke();
+      }
+    }
+    function drawSword(b) {
+      var unit = Math.min(cv.width, cv.height), w = unit * 0.028;
+      var len = Math.hypot(b.tip.x - b.grip.x, b.tip.y - b.grip.y);
+      c.save(); c.translate(b.grip.x, b.grip.y); c.rotate(Math.atan2(b.tip.y - b.grip.y, b.tip.x - b.grip.x));
+      c.shadowColor = '#8fe4ff'; c.shadowBlur = 18;
+      c.fillStyle = '#eefaff';
+      c.beginPath(); c.moveTo(w, -w); c.lineTo(len - w * 2.5, -w * 0.8); c.lineTo(len, 0); c.lineTo(len - w * 2.5, w * 0.8); c.lineTo(w, w); c.closePath(); c.fill();
+      c.shadowBlur = 0;
+      c.fillStyle = '#9fc7da'; c.fillRect(w, -w * 0.12, len - w * 4, w * 0.24);
+      c.fillStyle = '#f2b62b'; c.fillRect(0, -w * 2.4, w * 1.1, w * 4.8);
+      c.fillStyle = '#7a1f2b'; c.fillRect(-w * 3.2, -w * 0.7, w * 3.2, w * 1.4);
+      c.fillStyle = '#f2b62b'; c.beginPath(); c.arc(-w * 3.4, 0, w * 0.9, 0, 7); c.fill();
+      c.restore();
+    }
+    function burst(x, y, colors, n) {
+      var unit = Math.min(cv.width, cv.height);
+      for (var i = 0; i < n; i++) {
+        var a = Math.random() * 6.28, v = unit * (0.25 + Math.random() * 0.8);
+        run.sparks.push({ x: x, y: y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, color: L.pick(colors), r: unit * (0.008 + Math.random() * 0.014), life: 0.6 });
+      }
+    }
+    function slice(g, angle) {
       var pts = g.kind === 'dogs' ? 5 : g.kind === 'bomb' ? -2 : 1;
       run.score = Math.max(0, run.score + pts);
       var text = (pts > 0 ? '+' : '−') + Math.abs(pts);
       if (g.kind === 'dogs') text += ' ' + L.pick(PRAISE);
       run.pops.push({ x: g.x, y: g.y, text: text, bad: pts < 0, life: 0.8 });
-      Sound.play(g.kind === 'dogs' ? 'gold' : g.kind === 'bomb' ? 'nope' : 'catchIt');
+      if (g.kind === 'dogs') {
+        /* the puppies are never cut: they cheer among the stars */
+        run.cheers.push({ x: g.x, y: g.y, s: g.s, life: 0.9 });
+        burst(g.x, g.y, ['#ffe27a', '#fff', '#ff9ec4'], 26);
+        Sound.play('gold'); Sound.play('bark');
+      } else if (g.kind === 'bomb') {
+        burst(g.x, g.y, ['#ff5a36', '#ffb13b', '#555'], 30);
+        Sound.play('boom'); Sound.play('nope');
+      } else {
+        var nx = -Math.sin(angle), ny = Math.cos(angle), push = cv.width * 0.3;
+        [-1, 1].forEach(function (side) {
+          run.bits.push({ g: g, side: side, angle: angle, x: g.x, y: g.y, vx: nx * side * push, vy: ny * side * push - cv.height * 0.15, turn: 0, life: 0.9 });
+        });
+        burst(g.x, g.y, [g.color, '#fff1b8'], 10);
+        Sound.play('slice');
+      }
+    }
+    function drawEffects(dt) {
+      var H = cv.height;
+      run.bits = run.bits.filter(function (b) {
+        b.life -= dt; b.vy += H * 1.4 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.turn += b.side * 3 * dt;
+        if (b.life <= 0) return false;
+        var s = b.g.s;
+        c.save(); c.translate(b.x, b.y); c.rotate(b.turn);
+        c.rotate(b.angle); c.beginPath(); c.rect(-s, b.side > 0 ? 0 : -s, s * 2, s); c.clip(); c.rotate(-b.angle);
+        c.translate(-b.g.x, -b.g.y); drawItem(b.g);
+        c.restore();
+        return true;
+      });
+      run.cheers = run.cheers.filter(function (d) {
+        d.life -= dt;
+        if (d.life <= 0 || !dogs.naturalWidth) return d.life > 0;
+        var w = d.s * (1.3 + (0.9 - d.life) * 0.3), hh = w * dogs.naturalHeight / dogs.naturalWidth;
+        c.save(); c.globalAlpha = Math.min(1, d.life * 2.5);
+        c.translate(d.x, d.y - Math.abs(Math.sin(d.life * 11)) * d.s * 0.3);
+        c.drawImage(dogs, -w / 2, -hh / 2, w, hh); c.restore();
+        return true;
+      });
+      run.sparks = run.sparks.filter(function (p) {
+        p.life -= dt; p.vy += H * 0.6 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.life <= 0) return false;
+        c.globalAlpha = Math.min(1, p.life * 2); c.fillStyle = p.color;
+        c.beginPath(); c.arc(p.x, p.y, p.r, 0, 7); c.fill(); c.globalAlpha = 1;
+        return true;
+      });
     }
 
     function frame(now) {
@@ -225,10 +338,13 @@
         if (detector && video.currentTime !== lastTime) {
           lastTime = video.currentTime;
           try {
-            hands = detector.find(video, now).map(function (lm) {
-              return [4, 8, 9, 12, 16, 20].map(function (i) { return { x: (1 - lm[i].x) * W, y: lm[i].y * H }; });
-            });
-          } catch (e) { hands = []; }
+            var reach = Math.min(W, H) * 0.34;
+            track(detector.find(video, now).map(function (lm) {
+              var grip = { x: (1 - lm[9].x) * W, y: lm[9].y * H };
+              var dx = grip.x - (1 - lm[0].x) * W, dy = grip.y - lm[0].y * H, len = Math.hypot(dx, dy) || 1;
+              return { grip: grip, tip: { x: grip.x + dx / len * reach, y: grip.y + dy / len * reach } };
+            }), now);
+          } catch (e) { blades = []; }
         }
       } else if (touchMode) {
         c.fillStyle = 'rgba(15,74,48,.6)'; c.fillRect(0, 0, W, H);
@@ -236,13 +352,13 @@
       if (run) {
         var left = Math.max(0, (run.end - now) / 1000);
         run.spawn -= dt;
-        if (run.spawn <= 0 && left > 0.8) { run.spawn = 0.4 + Math.random() * 0.25; spawn(); }
+        if (run.spawn <= 0 && left > 0.8) { run.spawn = 0.3 + Math.random() * 0.22; spawn(); }
         run.items = run.items.filter(function (g) {
           g.y += g.vy * dt; g.phase += dt * 2.5; g.x += Math.sin(g.phase) * W * 0.07 * dt;
-          if (touched(g)) { grab(g); return false; }
-          return g.y > -g.s;
+          return g.y < H + g.s;
         });
         run.items.forEach(drawItem);
+        drawEffects(dt);
         c.textAlign = 'center'; c.textBaseline = 'middle';
         c.font = '700 ' + Math.round(Math.min(W, H) * 0.08) + 'px Mali, sans-serif';
         c.lineWidth = 6; c.strokeStyle = '#4a0612';
@@ -253,12 +369,8 @@
         });
         hud.textContent = '⏱ ' + Math.ceil(left) + ' วิ    ⭐ ' + run.score + ' คะแนน';
       }
-      if (!touchMode) {
-        c.textAlign = 'center'; c.textBaseline = 'middle';
-        c.font = Math.round(Math.min(W, H) * 0.11) + 'px sans-serif';
-        c.fillStyle = '#fff';
-        hands.forEach(function (points) { c.fillText('🖐️', points[2].x, points[2].y); });
-      } else hands = []; /* a tap only counts once */
+      if (touchMode) Object.keys(fingers).forEach(function (id) { drawTrail(fingers[id].trail, now); });
+      else blades.forEach(function (b) { drawTrail(b.trail, now); drawSword(b); });
       if (run && now >= run.end) finish();
       raf = requestAnimationFrame(frame);
     }
@@ -270,7 +382,7 @@
       var name = id ? App.nameOf(id) : 'ผู้เล่น';
       App.state.scores.push({ ar: true, name: name, personId: id, score: score, ts: Date.now() });
       if (App.state.scores.length > 500) App.state.scores.shift();
-      App.log('จับของขวัญ AR', name, 'ได้ ' + score + ' คะแนน'); App.save();
+      App.log('ดาบฟันของขวัญ AR', name, 'ได้ ' + score + ' คะแนน'); App.save();
       Sound.play('fanfare'); Sound.play('applause'); App.FX.cannons();
       var list = ranking(), top = list[0] && score === list[0].score && score > 0;
       App.say(L.pick(['happy', 'lek']), top ? name + ' นำอยู่ตอนนี้!' : L.pick(PRAISE), 'excited');
@@ -285,12 +397,28 @@
       if (!player) player = id;
     }
 
-    /* fallback without a camera: each finger down counts as one grab */
+    /* fallback without a camera: drag a finger quickly to slice */
+    function finger(e) {
+      var r = cv.getBoundingClientRect(), now = performance.now();
+      var p = { x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height };
+      return { grip: p, tip: p, t: now, trail: [] };
+    }
     cv.addEventListener('pointerdown', function (e) {
-      if (!touchMode || !run) return;
-      var r = cv.getBoundingClientRect();
-      hands.push([{ x: (e.clientX - r.left) / r.width * cv.width, y: (e.clientY - r.top) / r.height * cv.height }]);
+      if (!touchMode) return;
+      var f = fingers[e.pointerId] = finger(e);
+      f.trail.push({ x: f.tip.x, y: f.tip.y, t: f.t });
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* pointer already gone */ }
       e.preventDefault();
+    });
+    cv.addEventListener('pointermove', function (e) {
+      var old = fingers[e.pointerId];
+      if (!touchMode || !old) return;
+      var f = fingers[e.pointerId] = finger(e);
+      f.trail = old.trail; f.trail.push({ x: f.tip.x, y: f.tip.y, t: f.t });
+      swing(old, f, (f.t - old.t) / 1000);
+    });
+    ['pointerup', 'pointercancel'].forEach(function (type) {
+      cv.addEventListener(type, function (e) { delete fingers[e.pointerId]; });
     });
     App.leavers.push(function () { dead = true; closeAll(); });
 

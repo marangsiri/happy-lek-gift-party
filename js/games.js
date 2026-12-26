@@ -271,14 +271,14 @@
   App.views.games = function () {
     if (game === 'find') return findGame();
     if (game === 'wheel') return wheelGame();
-    if (game === 'catch') return App.arGame(head('🖐️ จับของขวัญ AR'));
+    if (game === 'catch') return App.arGame(head('⚔️ ดาบฟันของขวัญ AR'));
     function card(id, pic, title, text) {
       return h('button.game-card', { type: 'button', onclick: function () { openGame(id); } }, App.img(pic), h('h3', title), h('p', text));
     }
     return h('section.screen', App.backToPlay(), h('h2.title', '🎮 เกมอื่น ๆ'),
       h('div.game-grid',
         card('find', 'duo_peek', 'ตามหาแฮปปี้กับเล็ก', 'เปิดกล่องปริศนาตามหาน้องหมาที่ซ่อนอยู่'),
-        card('catch', 'gift_pile', 'จับของขวัญ AR', 'เปิดกล้อง ใช้ 2 มือจับ ใครได้คะแนนมากสุดใน 20 วินาทีชนะ')),
+        card('catch', 'gift_pile', 'ดาบฟันของขวัญ AR', 'เปิดกล้อง มือเป็นดาบ 2 เล่ม ฟันของที่ตกลงมา ใครได้คะแนนมากสุดใน 20 วินาทีชนะ')),
       goldenCard());
   };
 })();

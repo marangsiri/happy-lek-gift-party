@@ -120,6 +120,11 @@
       }
     },
     boom: function (t) { noise(t, 0.5, 300, 0.7, 0.5, 'lowpass'); noise(t + 0.12, 0.7, 6000, 0.6, 0.12, 'highpass'); },
+    slice: function (t) {
+      noise(t, 0.16, 2600, 1.4, 0.7); noise(t + 0.03, 0.2, 6500, 0.8, 0.3, 'highpass');
+      tone(2300, t + 0.02, 0.28, 'triangle', 0.18, null, 1500); tone(3450, t + 0.02, 0.18, 'sine', 0.1);
+      tone(200, t + 0.05, 0.12, 'sine', 0.3, null, 80);
+    },
     catchIt: function (t) { tone(880, t, 0.09, 'sine', 0.3, null, 1320); },
     gold: function (t) { [1319, 1568, 2093, 2637, 3136].forEach(function (f, i) { tone(f, t + i * 0.06, 0.35, 'sine', 0.2); }); },
     crank: function (t) {
