@@ -1,0 +1,142 @@
+/* All sounds and music are synthesized with the Web Audio API (no third-party audio files). */
+(function () {
+  'use strict';
+  var ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
+  var cfg = { sound: true, music: true, volume: 0.7 };
+  var timer = null, nextTime = 0, step = 0;
+
+  function wake() {
+    if (ctx && ctx.state !== 'running') { var p = ctx.resume(); if (p && p.catch) p.catch(function () {}); }
+  }
+  function init() {
+    if (ctx) { wake(); return true; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return false;
+    try {
+      ctx = new AC();
+      master = ctx.createGain(); master.connect(ctx.destination);
+      musicBus = ctx.createGain(); musicBus.connect(master);
+      sfxBus = ctx.createGain(); sfxBus.connect(master);
+      noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+      var d = noiseBuf.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    } catch (e) { ctx = null; return false; }
+    apply();
+    return true;
+  }
+  function apply() {
+    if (!ctx) return;
+    master.gain.setTargetAtTime(cfg.sound ? cfg.volume : 0, ctx.currentTime, 0.03);
+    musicBus.gain.setTargetAtTime(cfg.music ? 0.22 : 0, ctx.currentTime, 0.1);
+    if (cfg.sound && cfg.music) startMusic(); else stopMusic();
+  }
+  function tone(f, at, dur, type, vol, bus, slideTo) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, at);
+    if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, at + dur);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g); g.connect(bus || sfxBus);
+    o.start(at); o.stop(at + dur + 0.05);
+  }
+  function noise(at, dur, freq, q, vol, type) {
+    var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = noiseBuf; f.type = type || 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+    g.gain.setValueAtTime(vol, at);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    s.connect(f); f.connect(g); g.connect(sfxBus);
+    s.start(at, Math.random() * 0.5); s.stop(at + dur + 0.05);
+  }
+
+  /* Original cheerful loop: 16 bars of eighth notes. */
+  var MELODY = [
+    72, 0, 76, 79, 76, 0, 72, 74, 76, 0, 74, 72, 69, 0, 0, 0,
+    69, 0, 72, 77, 76, 0, 74, 72, 74, 0, 79, 76, 74, 0, 0, 0,
+    72, 0, 76, 79, 84, 0, 83, 79, 81, 0, 79, 76, 72, 0, 76, 0,
+    77, 0, 81, 79, 77, 0, 76, 74, 72, 0, 74, 71, 72, 0, 0, 0
+  ];
+  var BASS = [48, 45, 41, 43, 48, 45, 41, 43];
+  function hz(m) { return 440 * Math.pow(2, (m - 69) / 12); }
+  function schedule() {
+    while (nextTime < ctx.currentTime + 0.3) {
+      var n = MELODY[step % MELODY.length];
+      if (n) tone(hz(n), nextTime, 0.32, 'triangle', 0.5, musicBus);
+      if (step % 2 === 0) {
+        var b = BASS[Math.floor(step / 8) % BASS.length] + ((step % 4) ? 7 : 0);
+        tone(hz(b), nextTime, 0.25, 'sine', 0.55, musicBus);
+      }
+      if (step % 4 === 2) tone(hz(96), nextTime, 0.06, 'sine', 0.12, musicBus);
+      step++; nextTime += 0.24;
+    }
+  }
+  function startMusic() {
+    if (!ctx || timer || document.hidden) return;
+    nextTime = ctx.currentTime + 0.1;
+    timer = setInterval(schedule, 80);
+  }
+  function stopMusic() { if (timer) { clearInterval(timer); timer = null; } }
+  function duck(sec) {
+    if (!ctx || !cfg.music) return;
+    var t = ctx.currentTime;
+    musicBus.gain.cancelScheduledValues(t);
+    musicBus.gain.setTargetAtTime(0.04, t, 0.08);
+    musicBus.gain.setTargetAtTime(0.22, t + sec, 0.5);
+  }
+
+  var FX = {
+    click: function (t) { tone(660, t, 0.08, 'triangle', 0.35, null, 990); },
+    pop: function (t) { tone(420, t, 0.12, 'sine', 0.4, null, 900); },
+    tick: function (t) { tone(1200, t, 0.03, 'square', 0.08); },
+    beep: function (t) { tone(784, t, 0.22, 'square', 0.18); tone(1568, t, 0.18, 'sine', 0.15); },
+    bark: function (t) {
+      [0, 0.2].forEach(function (d) {
+        tone(520, t + d, 0.11, 'sawtooth', 0.22, null, 820);
+        tone(1040, t + d + 0.01, 0.09, 'square', 0.07, null, 700);
+        noise(t + d, 0.08, 1300, 2, 0.25);
+      });
+    },
+    drum: function (t, len) {
+      len = len || 2;
+      for (var x = 0, gap = 0.085; x < len; x += gap, gap = Math.max(0.032, gap * 0.95)) {
+        noise(t + x, 0.06, 220, 0.8, 0.18 + 0.42 * (x / len), 'lowpass');
+        noise(t + x, 0.04, 1800, 1, 0.05 + 0.12 * (x / len));
+      }
+    },
+    open: function (t) {
+      tone(220, t, 0.35, 'sawtooth', 0.14, null, 1760);
+      [1047, 1319, 1568, 2093].forEach(function (f, i) { tone(f, t + 0.1 + i * 0.07, 0.5, 'sine', 0.22); });
+      noise(t, 0.6, 5000, 0.5, 0.18, 'highpass');
+    },
+    fanfare: function (t) {
+      [[523, 0], [659, 0.13], [784, 0.26], [1047, 0.42], [784, 0.62], [1047, 0.76]].forEach(function (n) {
+        tone(n[0], t + n[1], 0.3, 'triangle', 0.35); tone(n[0] / 2, t + n[1], 0.3, 'square', 0.07);
+      });
+    },
+    applause: function (t) {
+      for (var i = 0; i < 260; i++) {
+        var at = Math.random() * 3;
+        noise(t + at, 0.035, 900 + Math.random() * 2200, 1.2, 0.16 * (1 - at / 3.4));
+      }
+    },
+    boom: function (t) { noise(t, 0.5, 300, 0.7, 0.5, 'lowpass'); noise(t + 0.12, 0.7, 6000, 0.6, 0.12, 'highpass'); },
+    catchIt: function (t) { tone(880, t, 0.09, 'sine', 0.3, null, 1320); },
+    gold: function (t) { [1319, 1568, 2093, 2637, 3136].forEach(function (f, i) { tone(f, t + i * 0.06, 0.35, 'sine', 0.2); }); },
+    nope: function (t) { tone(300, t, 0.25, 'sine', 0.3, null, 160); }
+  };
+
+  window.Sound = {
+    unlock: function () { if (ctx && ctx.state === 'running') return; if (init()) apply(); },
+    set: function (next) {
+      cfg.sound = next.sound; cfg.music = next.music; cfg.volume = next.volume; apply();
+    },
+    play: function (name, arg) {
+      if (!ctx || !cfg.sound || !FX[name]) return;
+      try { FX[name](ctx.currentTime + 0.01, arg); } catch (e) { /* sound must never break the game */ }
+    },
+    duck: duck
+  };
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden) stopMusic(); else { wake(); if (ctx && cfg.sound && cfg.music) startMusic(); }
+  });
+})();
