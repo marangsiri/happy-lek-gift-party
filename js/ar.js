@@ -46,34 +46,35 @@
     return p ? p.id : '';
   }
 
-  /* big winner pop-up: drum roll, then trophy, medals and names; mine = the turn just played */
+  /* big winner pop-up: trophy, medals and names at once; mine = the turn just played */
   function announce(mine, next) {
     var list = ranking();
-    if (!list.length || !list[0].score) return;
+    if (!list.length) return;
     var place = function (s) { return list.filter(function (o) { return o.score > s.score; }).length; };
     var winners = list.filter(function (s) { return !place(s); });
     var everyone = App.state.people.length && !nextPlayer();
-    var body = h('div.win', h('div.win-wait', '🥁'), h('p.win-kicker', 'และรางวัลที่ 1 คือ...'));
+    var body = h('div.win');
     var buttons = [{ text: 'ปิด' }];
     if (next) buttons.push({ text: next.text, kind: 'primary', run: function () { App.closeModal(); next.run(); return false; } });
     App.modal({ title: everyone ? '🎉 ประกาศผู้ชนะเลิศ 🎉' : '🏆 ผู้นำตอนนี้', body: body, buttons: buttons });
-    Sound.duck(5); Sound.play('drum', 1.5);
-    setTimeout(function () {
-      if (!body.isConnected) return; /* closed during the drum roll */
-      body.textContent = '';
-      body.appendChild(h('div.win-cup', h('span', '🏆')));
-      body.appendChild(h('p.win-kicker', '🥇 รางวัลที่ 1' + (winners.length > 1 ? ' (เสมอกัน)' : '')));
-      body.appendChild(h('div.win-name', winners.map(function (s) { return s.name; }).join(' & ')));
-      body.appendChild(h('p.win-score', winners[0].score + ' คะแนน'));
-      list.slice(winners.length, winners.length + 2).filter(function (s) { return place(s) < 3; }).forEach(function (s) {
-        body.appendChild(h('p.win-row', (place(s) === 1 ? '🥈 ที่ 2  ' : '🥉 ที่ 3  ') + s.name + ' · ' + s.score + ' คะแนน'));
-      });
-      if (mine && !winners.some(function (s) { return (s.personId || s.name) === (mine.id || mine.name); })) {
-        body.appendChild(h('p.win-mine', 'รอบนี้ ' + mine.name + ' ได้ ' + mine.score + ' คะแนน'));
-      }
-      Sound.play('fanfare'); Sound.play('applause');
-      App.FX.cannons(); App.FX.firework(); setTimeout(App.FX.rain, 600);
-    }, 1600);
+    Sound.duck(4);
+    if (!list[0].score) {
+      body.appendChild(h('div.win-cup', h('span', '💪')));
+      body.appendChild(h('p.win-kicker', 'ยังไม่มีใครได้คะแนน ลองอีกที!'));
+      return;
+    }
+    body.appendChild(h('div.win-cup', h('span', '🏆')));
+    body.appendChild(h('p.win-kicker', '🥇 รางวัลที่ 1' + (winners.length > 1 ? ' (เสมอกัน)' : '')));
+    body.appendChild(h('div.win-name', winners.map(function (s) { return s.name; }).join(' & ')));
+    body.appendChild(h('p.win-score', winners[0].score + ' คะแนน'));
+    list.slice(winners.length, winners.length + 2).filter(function (s) { return place(s) < 3; }).forEach(function (s) {
+      body.appendChild(h('p.win-row', (place(s) === 1 ? '🥈 ที่ 2  ' : '🥉 ที่ 3  ') + s.name + ' · ' + s.score + ' คะแนน'));
+    });
+    if (mine && !winners.some(function (s) { return (s.personId || s.name) === (mine.id || mine.name); })) {
+      body.appendChild(h('p.win-mine', 'รอบนี้ ' + mine.name + ' ได้ ' + mine.score + ' คะแนน'));
+    }
+    Sound.play('fanfare'); Sound.play('applause');
+    App.FX.cannons(); App.FX.firework(); setTimeout(App.FX.rain, 600);
   }
 
   App.arGame = function (header) {
@@ -427,8 +428,7 @@
       ]);
       var more = player ? 'คนต่อไป: ' + App.nameOf(player) + ' ▶' : '▶ เล่นอีกครั้ง';
       if (!player) player = id;
-      if (ranking()[0] && ranking()[0].score > 0) announce({ id: id, name: name, score: score }, { text: more, run: countdown });
-      else Sound.play('fanfare');
+      announce({ id: id, name: name, score: score }, { text: more, run: countdown });
     }
 
     /* fallback without a camera: drag a finger quickly to slice */
