@@ -474,3 +474,4 @@ select { font-size: 1.3rem; min-height: 3.4rem; }
   .hero .deco { display: none; }
   .prize-box li .name { flex: 1 1 55%; }
 }
+.logo .l2 { line-height: 1.6; padding: .15em .4rem 0; }
