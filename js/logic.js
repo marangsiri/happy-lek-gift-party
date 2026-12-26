@@ -24,6 +24,7 @@
   function freshState() {
     return {
       v: 1, people: [], pairs: [], prizes: [], awards: [], history: [], scores: [], pending: null,
+      boxRound: null,
       settings: {
         repeat: false, golden: false, sound: true, music: true, volume: 0.7, drawMode: 'exchange',
         dares: ['เต้นท่าน้องหมา 10 วินาที', 'ร้องเพลง 1 ท่อน', 'เห่าให้น่ารักที่สุด', 'ชมคนข้าง ๆ 1 อย่าง', 'โพสท่าคู่กับของขวัญ']
@@ -45,6 +46,8 @@
       });
       if (!Array.isArray(s.settings.dares)) s.settings.dares = freshState().settings.dares;
     }
+    var b = raw.boxRound;
+    if (b && typeof b === 'object' && Array.isArray(b.boxes) && b.boxes.every(function (x) { return x && typeof x === 'object'; })) s.boxRound = b;
     if (raw.pending && typeof raw.pending === 'object') s.pending = raw.pending;
     return s;
   }
@@ -145,7 +148,44 @@
     return { person: person, award: r.award };
   }
 
+  /* ---------- hidden prize boxes: only some boxes hold a prize ---------- */
+  function makeBoxRound(s, count) {
+    var ids = [];
+    inStock(s).forEach(function (p) { for (var i = remaining(s, p); i > 0; i--) ids.push(p.id); });
+    if (!ids.length) return { error: 'ยังไม่มีรางวัลคงเหลือ เพิ่มที่หน้า “รางวัล” ก่อนนะคะ' };
+    count = Math.max(2, Math.min(60, Math.floor(count) || 12));
+    ids = shuffle(ids).slice(0, count);
+    var hidden = ids.length;
+    while (ids.length < count) ids.push(null);
+    s.boxRound = { id: uid(), hidden: hidden, boxes: shuffle(ids).map(function (p) { return { prizeId: p, personId: null }; }) };
+    return { round: s.boxRound };
+  }
+  function openBox(s, index, personId) {
+    var r = s.boxRound, box = r && r.boxes[index];
+    if (!box) return { error: 'ยังไม่ได้จัดกล่อง' };
+    if (box.personId) return { error: 'กล่องนี้ถูกเปิดแล้ว' };
+    if (!s.people.some(function (p) { return p.id === personId; })) return { error: 'เลือกชื่อคนเปิดกล่องก่อนนะคะ' };
+    if (r.boxes.some(function (b) { return b.personId === personId; })) return { error: 'คนนี้เลือกกล่องไปแล้ว (คนละ 1 กล่อง)' };
+    var prize = null;
+    if (box.prizeId) {
+      var a = awardPrize(s, box.prizeId, personId, 'box');
+      if (a.error) box.prizeId = null;
+      else {
+        a.award.round = r.id;
+        prize = s.prizes.filter(function (p) { return p.id === box.prizeId; })[0];
+      }
+    }
+    box.personId = personId;
+    return { prize: prize };
+  }
+  function endBoxRound(s, giveBack) {
+    var r = s.boxRound;
+    if (r && giveBack) s.awards = s.awards.filter(function (a) { return a.round !== r.id; });
+    s.boxRound = null;
+  }
+
   root.Logic = {
+    makeBoxRound: makeBoxRound, openBox: openBox, endBoxRound: endBoxRound,
     randInt: randInt, pick: pick, shuffle: shuffle, uid: uid,
     freshState: freshState, normalizeState: normalizeState, cleanName: cleanName, parseNames: parseNames,
     exchangeSets: exchangeSets, isStuck: isStuck, isComplete: isComplete, drawExchange: drawExchange,

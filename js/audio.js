@@ -122,6 +122,13 @@
     boom: function (t) { noise(t, 0.5, 300, 0.7, 0.5, 'lowpass'); noise(t + 0.12, 0.7, 6000, 0.6, 0.12, 'highpass'); },
     catchIt: function (t) { tone(880, t, 0.09, 'sine', 0.3, null, 1320); },
     gold: function (t) { [1319, 1568, 2093, 2637, 3136].forEach(function (f, i) { tone(f, t + i * 0.06, 0.35, 'sine', 0.2); }); },
+    crank: function (t) {
+      for (var i = 0; i < 14; i++) { noise(t + i * 0.11, 0.035, 2400, 6, 0.5); tone(180 + (i % 3) * 30, t + i * 0.11, 0.05, 'square', 0.1); }
+      for (var k = 0; k < 24; k++) noise(t + Math.random() * 1.6, 0.03, 900 + Math.random() * 900, 8, 0.22);
+    },
+    thud: function (t) { tone(150, t, 0.3, 'sine', 0.8, null, 45); noise(t, 0.12, 500, 1, 0.5, 'lowpass'); tone(880, t + 0.12, 0.12, 'triangle', 0.25, null, 1320); },
+    swish: function (t) { noise(t, 0.35, 3200, 0.8, 0.45, 'highpass'); tone(500, t, 0.35, 'sine', 0.2, null, 1900); },
+    stamp: function (t) { tone(200, t, 0.14, 'square', 0.3, null, 80); noise(t, 0.08, 700, 1, 0.4, 'lowpass'); [1047, 1568].forEach(function (f, i) { tone(f, t + 0.16 + i * 0.1, 0.3, 'sine', 0.3); }); },
     nope: function (t) { tone(300, t, 0.25, 'sine', 0.3, null, 160); }
   };
 

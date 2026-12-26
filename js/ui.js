@@ -92,6 +92,22 @@
     App.modal({ title: title, body: h('p', text), buttons: [{ text: 'ยกเลิก' }, { text: okText, kind: 'primary', run: run }] });
   };
 
+  /* every Happy & Lek photo, dealt like a deck so they all get seen */
+  App.DOGS = ['duo_party', 'duo', 'duo_gift', 'duo_peek', 'duo_santa', 'duo_goldbox', 'p_reindeer', 'p_sled', 'p_santapeek',
+    'p_scarf', 'p_bowtie', 'p_wreath', 'p_snowglobe', 'p_santapeek2', 'p_hats', 'p_sign', 'happy', 'lek'];
+  App.SLEEPY = ['duo_sleep', 'p_nap', 'p_blanket'];
+  var deck = [];
+  App.nextDog = function () {
+    if (!deck.length) deck = L.shuffle(App.DOGS);
+    return deck.pop();
+  };
+  App.dogFor = function (p) {
+    if (p.dog && App.DOGS.indexOf(p.dog) >= 0) return p.dog;
+    var n = 0, id = String(p.id);
+    for (var i = 0; i < id.length; i++) n = (n * 31 + id.charCodeAt(i)) % 9973;
+    return App.DOGS[n % App.DOGS.length];
+  };
+
   /* ---------- host mascots ---------- */
   var sayTimer;
   var WHO = { happy: 'แฮปปี้', lek: 'เล็ก' };
