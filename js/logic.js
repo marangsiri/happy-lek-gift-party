@@ -26,7 +26,7 @@
       v: 1, people: [], pairs: [], prizes: [], awards: [], history: [], scores: [], pending: null,
       boxRound: null,
       settings: {
-        repeat: false, golden: false, sound: true, music: true, volume: 0.7, drawMode: 'exchange',
+        repeat: false, golden: false, sound: true, music: true, volume: 0.7, drawMode: 'exchange', drawStyle: 'box',
         dares: ['เต้นท่าน้องหมา 10 วินาที', 'ร้องเพลง 1 ท่อน', 'เห่าให้น่ารักที่สุด', 'ชมคนข้าง ๆ 1 อย่าง', 'โพสท่าคู่กับของขวัญ']
       }
     };

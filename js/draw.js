@@ -21,7 +21,7 @@
   var CHEERS = ['ยินดีด้วยยย!', 'ปังมากกก!', 'โชคดีสุด ๆ!', 'เฮงมาก ๆ เลย!', 'ว้าววว!'];
 
   /*
-   * opts: { kicker, name, detail, tier, style, instant, keep, onClose }
+   * opts: { kicker, name, detail, tier, style, box, ask, instant, keep, onClose }
    * The result is already decided and saved before this runs; this is only the show.
    */
   App.reveal = function (opts) {
@@ -71,6 +71,7 @@
       if (Array.from(opts.name).length > 16) name.classList.add('long');
       var close = h('button.btn.primary.xl', { type: 'button', disabled: true, onclick: closeStage }, 'ไปต่อเลย 🎉');
       stage.textContent = '';
+      stage.classList.remove('giftbg');
       stage.appendChild(h('div.result',
         h('div.rays'),
         h('div.flash'),
@@ -105,9 +106,36 @@
     }
 
     if (opts.instant) { finish(); return; }
+    if (opts.box) { boxShow(); return; }
     stage.appendChild(show);
     Sound.play('bark');
     at(900, function () { pullBtn.focus(); });
+
+    /* a 3D gift box: drops in, shakes harder and harder, bursts open, then the winner */
+    function boxShow() {
+      var line = h('div.gift-ask', opts.ask || 'ใครคือผู้โชคดี?');
+      var host = h('div.gift-host');
+      var flash = h('div.gift-flash');
+      stage.classList.add('giftbg');
+      stage.appendChild(h('div.gift-show', host, line, count, flash,
+        h('button.skip', { type: 'button', onclick: finish }, 'ข้าม ▸▸')));
+      var scene = App.giftScene(host);
+      Sound.duck(9);
+      at(550, function () { Sound.play('thud'); });
+      at(900, function () { scene.shake(); Sound.play('suspense', 3.3); });
+      [3, 2, 1].forEach(function (n, i) {
+        at(1200 + i * 950, function () {
+          count.textContent = n; count.classList.remove('pulse'); void count.offsetWidth; count.classList.add('pulse');
+          Sound.play('beep');
+        });
+      });
+      at(4200, function () {
+        count.textContent = ''; scene.open(); flash.classList.add('go');
+        line.textContent = '✨ และผู้โชคดีก็คือ... ✨';
+        Sound.play('burst'); Sound.play('applause'); App.FX.cannons(); App.FX.firework();
+      });
+      at(6600, finish);
+    }
   };
 
   /* Keep the result on record first, so a refresh mid-show replays the same winner. */
@@ -167,6 +195,40 @@
       }, 1900));
     }
     return h('div.gacha-wrap', machine, go);
+  }
+
+  /* ---------- big gift box ---------- */
+  function giftDraw(turn, label) {
+    var host = h('span.gift-host');
+    var pick = h('button.gift-pick', { type: 'button', 'aria-label': 'เปิดกล่องของขวัญ', onclick: open }, host);
+    App.giftScene(host);
+    var go = h('button.btn.primary.xl', { type: 'button', onclick: open }, label);
+    function open() {
+      if (App.busy || App.modalOpen()) return;
+      var info = turn();
+      if (!info) return;
+      info.box = true; info.style = 'red';
+      Sound.play('click');
+      App.commitAndReveal(info);
+    }
+    return h('div.gacha-wrap', pick, go);
+  }
+  /* the host chooses how to draw: a real gift box or the gachapon machine */
+  function drawer(turn, who) {
+    var gift = App.state.settings.drawStyle !== 'gacha';
+    function chip(id, text) {
+      return h('button.seg', {
+        type: 'button', class: (id === 'gacha') !== gift ? 'on' : '',
+        onclick: function () { if (App.busy) return; App.state.settings.drawStyle = id; App.save(); Sound.play('click'); App.render(); }
+      }, text);
+    }
+    var label = drawLabel(who);
+    return h('div', h('div.chips.styles', chip('box', '🎁 กล่องของขวัญ'), chip('gacha', '🔮 กาชาปอง')),
+      gift ? giftDraw(turn, label) : gachapon(turn, label));
+  }
+  function drawLabel(who) {
+    if (App.state.settings.drawStyle === 'gacha') return who ? '🔮 ' + who + ' หมุนเลย!' : '🔮 หมุนกาชาปอง!';
+    return who ? '🎁 ' + who + ' เปิดกล่องเลย!' : '🎁 เปิดกล่องของขวัญ!';
   }
 
   /* ---------- panels ---------- */
@@ -229,17 +291,17 @@
       h('p.hint-dark', 'ไม่ใช่คนนี้? แตะชื่อตัวเองได้เลย'),
       App.namePicker(people, giverSel, function (id) {
         giverSel = id; turn.lastChild.textContent = App.nameOf(id);
-        var b = wrap.querySelector('.gacha-wrap > .btn'); if (b) b.textContent = '🔮 ' + App.nameOf(id) + ' หมุนเลย!';
+        var b = wrap.querySelector('.gacha-wrap > .btn'); if (b) b.textContent = drawLabel(App.nameOf(id));
         App.say('lek', App.nameOf(id) + ' มาเลยครับ!', 'excited');
       })));
-    wrap.appendChild(gachapon(function () {
+    wrap.appendChild(drawer(function () {
       var giver = giverSel, r = L.drawExchange(App.state, giver);
       if (r.error) { App.toast(r.error); return null; }
       var g = App.nameOf(giver), to = App.nameOf(r.pair.recipientId);
       App.log('แลกของขวัญ', g, 'ให้ของขวัญ → ' + to);
       giverSel = '';
-      return { kicker: 'เฮ้ ' + g + '! คุณได้...', name: to, detail: '🎁 เตรียมมอบของขวัญให้คนนี้ได้เลย' };
-    }, '🔮 ' + App.nameOf(giverSel) + ' หมุนเลย!'));
+      return { kicker: 'เฮ้ ' + g + '! คุณได้...', ask: g + ' จะได้มอบของขวัญให้ใคร?', name: to, detail: '🎁 เตรียมมอบของขวัญให้คนนี้ได้เลย' };
+    }, App.nameOf(giverSel)));
     if (s.pairs.length) wrap.appendChild(restart());
     return wrap;
   }
@@ -276,8 +338,8 @@
     var prize = prizes.filter(function (p) { return p.id === sel; })[0];
     var block = !pool.length ? 'ทุกคนได้รางวัลครบแล้ว ติ๊ก “คนเดิมได้ซ้ำได้” หรือกดเริ่มเล่นใหม่'
       : sel === null ? 'รางวัลหมดแล้ว เพิ่มจำนวนที่ “ของรางวัล” ด้านล่างได้เลย' : '';
-    wrap.appendChild(h('p.hint', block || '👇 กดหมุนได้เลย!'));
-    wrap.appendChild(gachapon(function () {
+    wrap.appendChild(h('p.hint', block || '👇 กดได้เลย ใครจะเป็นผู้โชคดีน้า'));
+    wrap.appendChild(drawer(function () {
       if (block) { Sound.play('nope'); App.toast(block); App.say('lek', block, 'shock'); return null; }
       var r = L.drawLucky(App.state, sel || '');
       if (r.error) { App.toast(r.error); return null; }

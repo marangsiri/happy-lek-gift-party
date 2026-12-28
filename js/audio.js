@@ -125,6 +125,23 @@
       tone(2300, t + 0.02, 0.28, 'triangle', 0.18, null, 1500); tone(3450, t + 0.02, 0.18, 'sine', 0.1);
       tone(200, t + 0.05, 0.12, 'sine', 0.3, null, 80);
     },
+    /* heartbeat that speeds up, a snare roll and a rising tone */
+    suspense: function (t, len) {
+      len = len || 3;
+      for (var x = 0, gap = 0.62; x < len; x += gap, gap = Math.max(0.2, gap * 0.82)) {
+        tone(70, t + x, 0.14, 'sine', 0.9, null, 45); tone(62, t + x + 0.13, 0.14, 'sine', 0.7, null, 40);
+      }
+      for (var y = 0, step = 0.09; y < len; y += step, step = Math.max(0.028, step * 0.97)) {
+        noise(t + y, 0.04, 1900, 0.9, 0.04 + 0.3 * Math.pow(y / len, 2));
+      }
+      tone(130, t, len, 'sawtooth', 0.1, null, 1040); tone(196, t, len, 'triangle', 0.14, null, 1568);
+    },
+    /* the box bursts open: explosion, cymbal, brass chord and sparkles */
+    burst: function (t) {
+      tone(110, t, 0.7, 'sine', 0.9, null, 35); noise(t, 0.5, 400, 0.7, 0.7, 'lowpass'); noise(t, 1.6, 6500, 0.5, 0.35, 'highpass');
+      [523, 659, 784, 1047].forEach(function (f) { tone(f, t + 0.08, 1.3, 'sawtooth', 0.09); tone(f * 2, t + 0.08, 1.1, 'triangle', 0.08); });
+      for (var i = 0; i < 18; i++) tone(1568 + Math.random() * 2600, t + 0.15 + i * 0.085, 0.3, 'sine', 0.13);
+    },
     catchIt: function (t) { tone(880, t, 0.09, 'sine', 0.3, null, 1320); },
     gold: function (t) { [1319, 1568, 2093, 2637, 3136].forEach(function (f, i) { tone(f, t + i * 0.06, 0.35, 'sine', 0.2); }); },
     crank: function (t) {
