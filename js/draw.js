@@ -21,7 +21,7 @@
   var CHEERS = ['ยินดีด้วยยย!', 'ปังมากกก!', 'โชคดีสุด ๆ!', 'เฮงมาก ๆ เลย!', 'ว้าววว!'];
 
   /*
-   * opts: { kicker, name, detail, tier, style, box, ask, instant, keep, onClose }
+   * opts: { kicker, name, detail, tier, style, box, ask, speak, instant, keep, onClose }
    * The result is already decided and saved before this runs; this is only the show.
    */
   App.reveal = function (opts) {
@@ -91,6 +91,7 @@
         at(250 + i * 420, function () { App.FX.firework(); if (Math.random() < 0.5) Sound.play('boom'); });
       }
       if (jackpot) at(2200, App.FX.rain);
+      Sound.speak(opts.speak || [opts.kicker, opts.name, opts.detail].filter(Boolean).join(' '), 1100);
       /* short pause so a double-tap cannot skip past the winner */
       at(900, function () { close.disabled = false; close.focus(); });
     }
@@ -98,6 +99,7 @@
     function closeStage() {
       timers.forEach(clearTimeout);
       stage.hidden = true; stage.textContent = '';
+      Sound.hush();
       App.busy = false;
       App.sync();
       App.state.pending = null; App.save();
@@ -143,7 +145,7 @@
 
   /* Keep the result on record first, so a refresh mid-show replays the same winner. */
   function remember(info) {
-    App.state.pending = { kicker: info.kicker, name: info.name, detail: info.detail, tier: info.tier };
+    App.state.pending = { kicker: info.kicker, name: info.name, detail: info.detail, tier: info.tier, speak: info.speak };
     App.save();
   }
   App.commitAndReveal = function (info) {
@@ -304,7 +306,7 @@
       var g = App.nameOf(giver), to = App.nameOf(r.pair.recipientId);
       App.log('แลกของขวัญ', g, 'ให้ของขวัญ → ' + to);
       giverSel = '';
-      return { kicker: 'เฮ้ ' + g + '! คุณได้...', ask: g + ' จะได้มอบของขวัญให้ใคร?', name: to, detail: '🎁 เตรียมมอบของขวัญให้คนนี้ได้เลย' };
+      return { speak: g + ' จับได้ชื่อ ' + to, kicker: 'เฮ้ ' + g + '! คุณได้...', ask: g + ' จะได้มอบของขวัญให้ใคร?', name: to, detail: '🎁 เตรียมมอบของขวัญให้คนนี้ได้เลย' };
     }, App.nameOf(giverSel)));
     if (s.pairs.length) wrap.appendChild(restart());
     return wrap;
@@ -349,6 +351,7 @@
       if (r.error) { App.toast(r.error); return null; }
       App.log('Lucky Draw', r.person.name, prize ? prize.name : 'ของรางวัลทั่วไป', prize ? prize.tier : '');
       return {
+        speak: 'ผู้โชคดีคือ ' + r.person.name + (prize ? ' ได้รับ ' + prize.name : ''),
         kicker: 'เฮ้! ผู้โชคดีคือ...', name: r.person.name,
         detail: prize ? '🏆 ได้รับ ' + prize.name : '🎁 รับของรางวัลได้เลย', tier: prize ? prize.tier : ''
       };
@@ -425,7 +428,7 @@
         if (r.error) { App.toast(r.error); return; }
         App.busy = true;
         boxPlayer = '';
-        var info = r.prize ? { kicker: 'เฮ้ ' + name + '! กล่องที่ ' + (i + 1) + ' มีรางวัล!', name: r.prize.name, detail: '🎉 ' + name + ' ได้รับไปเลย', tier: r.prize.tier, instant: true } : null;
+        var info = r.prize ? { speak: name + ' ได้รับ ' + r.prize.name, kicker: 'เฮ้ ' + name + '! กล่องที่ ' + (i + 1) + ' มีรางวัล!', name: r.prize.name, detail: '🎉 ' + name + ' ได้รับไปเลย', tier: r.prize.tier, instant: true } : null;
         App.log('กล่องลุ้นรางวัล', name, r.prize ? 'ได้รับ ' + r.prize.name : 'กล่องที่ ' + (i + 1) + ' ว่าง', r.prize ? r.prize.tier : '');
         if (info) remember(info); else App.save();
         btn.firstChild.classList.add('shaking');

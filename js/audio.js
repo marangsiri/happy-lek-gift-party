@@ -239,10 +239,49 @@
     nope: function (t) { tone(300, t, 0.25, 'sine', 0.3, null, 160); }
   };
 
+  /* ---------- read winners aloud with the device's own Thai voice ---------- */
+  var tts = window.speechSynthesis, primed = false, speakTimer = 0, current = null;
+  function effects(level) { if (ctx) sfxBus.gain.setTargetAtTime(level, ctx.currentTime, 0.1); }
+  function hush() {
+    clearTimeout(speakTimer);
+    current = null;
+    if (tts) tts.cancel();
+    effects(1);
+  }
+  function speak(text, delay) {
+    if (!tts || !cfg.sound || !cfg.volume) return;
+    hush();
+    /* drop emoji and symbols so they are not read out */
+    var clean = String(text).replace(/[\u2190-\u2BFF\uFE0F]|[\uD800-\uDBFF][\uDC00-\uDFFF]/g, ' ').replace(/\s+/g, ' ').trim();
+    speakTimer = setTimeout(function () {
+      try {
+        var u = new SpeechSynthesisUtterance(clean);
+        var voices = tts.getVoices().filter(function (v) { return /^th/i.test(v.lang); });
+        u.lang = 'th-TH'; if (voices[0]) u.voice = voices[0];
+        u.rate = 0.9; u.pitch = 1.1; u.volume = Math.min(1, cfg.volume + 0.3);
+        u.onend = u.onerror = function () { if (current === u) effects(1); };
+        current = u; /* kept so the browser does not drop it mid-sentence */
+        effects(0.25); duck(6);
+        tts.speak(u);
+      } catch (e) { effects(1); }
+    }, delay || 0);
+  }
+  /* phones only let speech start after a tap has used it once */
+  function prime() {
+    if (primed || !tts) return;
+    primed = true;
+    try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; tts.speak(u); } catch (e) { /* no voice on this device */ }
+  }
+
+  /* iPad/iPhone only accept these as a real tap, not pointerdown */
+  ['touchend', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, prime, true); });
+
   window.Sound = {
+    speak: speak,
+    hush: hush,
     unlock: function () { if (ctx && ctx.state === 'running') return; if (init()) apply(); },
     set: function (next) {
-      cfg.sound = next.sound; cfg.music = next.music; cfg.volume = next.volume; apply();
+      cfg.sound = next.sound; cfg.music = next.music; cfg.volume = next.volume; if (!cfg.sound) hush(); apply();
     },
     play: function (name, arg) {
       if (!ctx || !cfg.sound || !FX[name]) return;

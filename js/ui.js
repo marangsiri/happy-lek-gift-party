@@ -86,7 +86,7 @@
     var f = (opts.focusPrimary && box.querySelector('.btn.primary')) || box.querySelector('input,select,textarea,button');
     if (f) f.focus();
   };
-  App.closeModal = function () { var r = App.$('#modal'); r.hidden = true; r.textContent = ''; };
+  App.closeModal = function () { if (window.Sound) window.Sound.hush(); var r = App.$('#modal'); r.hidden = true; r.textContent = ''; };
   App.modalOpen = function () { return !App.$('#modal').hidden || !App.$('#stage').hidden; };
   App.confirm = function (title, text, okText, run) {
     App.modal({ title: title, body: h('p', text), buttons: [{ text: 'ยกเลิก' }, { text: okText, kind: 'primary', run: run }] });

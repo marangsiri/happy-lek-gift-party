@@ -328,7 +328,7 @@
     App.render();
     App.scheduleGold();
     var pend = App.state.pending;
-    if (pend && pend.name) App.reveal({ kicker: pend.kicker, name: pend.name, detail: pend.detail, tier: pend.tier, instant: true });
+    if (pend && pend.name) App.reveal({ kicker: pend.kicker, name: pend.name, detail: pend.detail, tier: pend.tier, speak: pend.speak, instant: true });
     else setTimeout(function () { App.say('happy', 'สวัสดีค่ะ หนูแฮปปี้ กับพี่เล็ก พร้อมเป็นพิธีกรแล้ว!', 'excited'); }, 600);
   }
   start();

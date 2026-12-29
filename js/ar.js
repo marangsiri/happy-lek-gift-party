@@ -74,6 +74,7 @@
       body.appendChild(h('p.win-mine', 'รอบนี้ ' + mine.name + ' ได้ ' + mine.score + ' คะแนน'));
     }
     Sound.play('fanfare'); Sound.play('applause');
+    Sound.speak((everyone ? 'ผู้ชนะรางวัลที่หนึ่งคือ ' : 'ผู้นำตอนนี้คือ ') + winners.map(function (s) { return s.name; }).join(' และ ') + ' ได้ ' + winners[0].score + ' คะแนน', 900);
     App.FX.cannons(); App.FX.firework(); setTimeout(App.FX.rain, 600);
   }
 

@@ -23,9 +23,10 @@
     App.roundLive = false;
     var round = null, grid = h('div.find-grid'), msg = h('p.hint'), size = 9;
     var timers = [];
-    App.leavers.push(function () { timers.forEach(clearTimeout); App.roundLive = false; });
+    App.leavers.push(function () { timers.forEach(clearTimeout); App.roundLive = false; Sound.hush(); });
     function start() {
       timers.forEach(clearTimeout);
+      Sound.hush();
       App.roundLive = false;
       var spots = L.shuffle([0, 1, 2, 3, 4, 5, 6, 7, 8]);
       round = { happy: spots[0], lek: spots[1], tries: 5, found: 0, over: false };
@@ -66,6 +67,7 @@
       msg.textContent = win ? '🎉 ' + name + ' หาเจอครบทั้งคู่!' : round.found === 1 ? 'เกือบแล้ว! เจอ 1 ตัว 🐶 เก่งมาก' : 'ว้า หมดโอกาสแล้ว ลองใหม่นะ';
       if (win) {
         Sound.play('fanfare'); Sound.play('applause'); App.FX.cannons();
+        Sound.speak(name + ' หาแฮปปี้กับเล็กเจอครบแล้ว', 900);
         App.log('Find Happy & Lek', name, 'ตามหาน้องเจอครบ'); App.save();
       } else {
         Array.prototype.forEach.call(grid.children, function (btn, i) {
