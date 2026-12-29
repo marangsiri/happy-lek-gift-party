@@ -519,3 +519,11 @@ select { font-size: 1.3rem; min-height: 3.4rem; }
 .gift-flash { position: absolute; inset: 0; background: radial-gradient(circle at 50% 65%, #fff 0, #ffe9a8 35%, rgba(255,200,80,0) 75%); opacity: 0; pointer-events: none; }
 .gift-flash.go { animation: giftFlash .9s ease-out; }
 @keyframes giftFlash { 8% { opacity: 1; } 100% { opacity: 0; } }
+
+/* draw effects in step with the sounds: bouncing capsule, rumbling machine, drum-hit flash */
+.capsule.drop { animation: capDrop 1.04s both; }
+@keyframes capDrop { 0% { transform: translateY(-9rem) scale(.6); animation-timing-function: ease-in; } 37%, 63%, 84%, 100% { transform: none; animation-timing-function: ease-out; } 50% { transform: translateY(-1.8rem) rotate(20deg); animation-timing-function: ease-in; } 74% { transform: translateY(-.8rem) rotate(-12deg); animation-timing-function: ease-in; } 92% { transform: translateY(-.3rem); animation-timing-function: ease-in; } }
+.gacha.rolling { animation: rumble .12s linear infinite; }
+@keyframes rumble { 50% { translate: 3px 0; rotate: .7deg; } }
+.gift-flash.tick { animation: tickFlash .35s ease-out; }
+@keyframes tickFlash { 20% { opacity: .4; } }
