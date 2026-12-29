@@ -17,18 +17,18 @@
   /* App.giftScene(host) -> { shake(), open() }; host is an empty positioned element */
   App.giftScene = function (host) {
     var state = { shakeAt: 0, openAt: 0 };
-    var flat = null, failed = false;
-    function fallback() {
-      if (failed) return;
-      failed = true;
+    /* the drawn box shows at once, and stays if the 3D one cannot load (slow Wi-Fi, no WebGL) */
+    var flat = null;
+    function showFlat() {
       host.textContent = '';
       flat = App.giftBox('red', 'mega');
       host.appendChild(flat);
       if (state.openAt) flat.classList.add('open'); else if (state.shakeAt) flat.classList.add('shaking');
     }
+    showFlat();
     load().then(function (T) {
-      try { build(T, host, state); } catch (e) { fallback(); }
-    }, fallback);
+      try { build(T, host, state); flat = null; } catch (e) { showFlat(); }
+    }, function () {});
     return {
       shake: function () { state.shakeAt = performance.now(); if (flat) flat.classList.add('shaking'); },
       open: function () {

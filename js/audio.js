@@ -1,7 +1,7 @@
 /* All sounds and music are synthesized with the Web Audio API (no third-party audio files). */
 (function () {
   'use strict';
-  var ctx = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
+  var ctx = null, comp = null, master = null, musicBus = null, sfxBus = null, noiseBuf = null;
   var cfg = { sound: true, music: true, volume: 0.7 };
   var timer = null, nextTime = 0, step = 0;
 
@@ -16,7 +16,11 @@
       ctx = new AC();
       master = ctx.createGain(); master.connect(ctx.destination);
       musicBus = ctx.createGain(); musicBus.connect(master);
-      sfxBus = ctx.createGain(); sfxBus.connect(master);
+      sfxBus = ctx.createGain();
+      /* keeps stacked effects loud without crackling */
+      comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -10; comp.ratio.value = 8; comp.attack.value = 0.002;
+      sfxBus.connect(comp); comp.connect(master);
       noiseBuf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
       var d = noiseBuf.getChannelData(0);
       for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -47,6 +51,32 @@
     g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
     s.connect(f); f.connect(g); g.connect(sfxBus);
     s.start(at, Math.random() * 0.5); s.stop(at + dur + 0.05);
+  }
+
+  /* one plastic capsule knock: short, hollow "tok" */
+  function knock(at, f, vol) {
+    tone(f, at, 0.07, 'sine', vol, null, f * 0.6);
+    tone(f * 2.7, at, 0.025, 'triangle', vol * 0.35);
+    noise(at, 0.018, f * 3, 4, vol * 0.9);
+  }
+  /* one person shouting "เฮ้!": a buzzy voice through two mouth-shaped filters */
+  function voice(at, dur, pitch, vol) {
+    var o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(pitch * 0.8, at);
+    o.frequency.linearRampToValueAtTime(pitch * 1.25, at + dur * 0.3);
+    o.frequency.linearRampToValueAtTime(pitch * 0.95, at + dur);
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(vol, at + 0.08);
+    g.gain.setValueAtTime(vol, at + dur * 0.55);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    [[650, 5], [1750, 8]].forEach(function (m) {
+      var f = ctx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = m[0] * (0.92 + Math.random() * 0.16); f.Q.value = m[1];
+      o.connect(f); f.connect(g);
+    });
+    g.connect(sfxBus);
+    o.start(at); o.stop(at + dur + 0.05);
   }
 
   /* Original cheerful loop: 16 bars of eighth notes. */
@@ -82,6 +112,15 @@
     musicBus.gain.cancelScheduledValues(t);
     musicBus.gain.setTargetAtTime(0.04, t, 0.08);
     musicBus.gain.setTargetAtTime(0.22, t + sec, 0.5);
+  }
+
+  /* silence effects still scheduled from the suspense, e.g. after "skip" */
+  function cut() {
+    if (!ctx) return;
+    var old = sfxBus;
+    old.gain.setTargetAtTime(0, ctx.currentTime, 0.02);
+    setTimeout(function () { old.disconnect(); }, 200);
+    sfxBus = ctx.createGain(); sfxBus.connect(comp);
   }
 
   var FX = {
@@ -142,6 +181,52 @@
       [523, 659, 784, 1047].forEach(function (f) { tone(f, t + 0.08, 1.3, 'sawtooth', 0.09); tone(f * 2, t + 0.08, 1.1, 'triangle', 0.08); });
       for (var i = 0; i < 18; i++) tone(1568 + Math.random() * 2600, t + 0.15 + i * 0.085, 0.3, 'sine', 0.13);
     },
+    /* capsules tumbling inside the machine while the knob turns */
+    gachaRoll: function (t) {
+      for (var i = 0; i < 46; i++) knock(t + i * 0.041 + Math.random() * 0.035, 380 + Math.random() * 750, 0.18 + Math.random() * 0.2);
+    },
+    /* the winning capsule falls out: ต๊อก ต๊อก ต๊อก ต๊อก, bouncing faster and softer */
+    gachaDrop: function (t) {
+      [0, 0.27, 0.49, 0.66, 0.79, 0.89, 0.96].forEach(function (d, i) { knock(t + d, 620 + i * 35, 0.85 * Math.pow(0.82, i)); });
+      tone(160, t, 0.16, 'sine', 0.5, null, 70);
+    },
+    /* "เฮ้!!" from a happy crowd, with whistles */
+    cheer: function (t) {
+      for (var i = 0; i < 16; i++) voice(t + Math.random() * 0.12, 0.9 + Math.random() * 0.7, (i % 2 ? 270 : 165) * (0.9 + Math.random() * 0.35), 0.42);
+      noise(t, 1.5, 1500, 0.6, 0.22);
+      [0.35, 0.9].forEach(function (d) { tone(1900, t + d, 0.22, 'sine', 0.12, null, 3100); tone(3000, t + d + 0.23, 0.3, 'sine', 0.1, null, 1800); });
+    },
+    /* a big drum hit under each countdown number, higher every time */
+    hit: function (t, n) {
+      n = n || 3;
+      tone(95, t, 0.4, 'sine', 0.9, null, 42); noise(t, 0.16, 260, 0.8, 0.6, 'lowpass');
+      var f = [1047, 880, 784][n - 1] || 784;
+      tone(f, t, 0.3, 'square', 0.1); tone(f * 1.5, t, 0.35, 'sine', 0.14);
+    },
+    /* things bumping about inside the shaking box */
+    rattle: function (t, len) {
+      len = len || 3;
+      for (var x = 0, gap = 0.2; x < len; x += gap, gap = Math.max(0.055, gap * 0.93)) {
+        knock(t + x, 150 + Math.random() * 110, 0.12 + 0.3 * (x / len));
+        noise(t + x + 0.02, 0.04, 3800, 2, 0.05 + 0.12 * (x / len));
+      }
+    },
+    /* whoosh that sucks in right before the lid flies */
+    riser: function (t, len) {
+      len = len || 0.6;
+      var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      s.buffer = noiseBuf; s.loop = true; f.type = 'bandpass'; f.Q.value = 1.5;
+      f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(7000, t + len);
+      g.gain.setValueAtTime(0.02, t); g.gain.exponentialRampToValueAtTime(0.7, t + len); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.04);
+      s.connect(f); f.connect(g); g.connect(sfxBus);
+      s.start(t); s.stop(t + len + 0.08);
+      tone(400, t, len, 'triangle', 0.16, null, 2400);
+    },
+    /* the lid pops off: cork pop and a rain of magic chimes */
+    lidPop: function (t) {
+      tone(300, t, 0.11, 'sine', 0.9, null, 1100); noise(t, 0.05, 1200, 1, 0.8);
+      [2093, 2349, 2637, 3136, 3520, 4186].forEach(function (f, i) { tone(f, t + 0.1 + i * 0.05, 0.45, 'sine', 0.14); });
+    },
     catchIt: function (t) { tone(880, t, 0.09, 'sine', 0.3, null, 1320); },
     gold: function (t) { [1319, 1568, 2093, 2637, 3136].forEach(function (f, i) { tone(f, t + i * 0.06, 0.35, 'sine', 0.2); }); },
     crank: function (t) {
@@ -163,7 +248,8 @@
       if (!ctx || !cfg.sound || !FX[name]) return;
       try { FX[name](ctx.currentTime + 0.01, arg); } catch (e) { /* sound must never break the game */ }
     },
-    duck: duck
+    duck: duck,
+    cut: cut
   };
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) stopMusic(); else { wake(); if (ctx && cfg.sound && cfg.music) startMusic(); }

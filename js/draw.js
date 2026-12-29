@@ -59,7 +59,7 @@
         });
       });
       at(2300, function () { count.textContent = ''; wrap.classList.remove('shaking'); wrap.classList.add('untied'); Sound.play('swish'); });
-      at(2800, function () { ball.classList.add('open'); Sound.play('open'); App.FX.burst(); });
+      at(2800, function () { ball.classList.add('open'); Sound.play('lidPop'); Sound.play('open'); App.FX.burst(); });
       at(3400, finish);
     }
 
@@ -67,6 +67,7 @@
       if (done) return;
       done = true;
       timers.forEach(clearTimeout); timers = [];
+      Sound.cut();
       var name = h('div.winner', opts.name);
       if (Array.from(opts.name).length > 16) name.classList.add('long');
       var close = h('button.btn.primary.xl', { type: 'button', disabled: true, onclick: closeStage }, 'ไปต่อเลย 🎉');
@@ -82,7 +83,7 @@
         h('div.pose.' + L.pick(['bounce', 'wiggle', 'spin-in']), App.img(App.nextDog(), '', 'แฮปปี้และเล็กดีใจ')),
         h('div.cheer', L.pick(CHEERS)),
         close));
-      Sound.play('thud'); Sound.play('fanfare'); Sound.play('applause'); Sound.duck(3.5);
+      Sound.play('thud'); Sound.play('fanfare'); Sound.play('cheer'); Sound.play('applause'); Sound.duck(3.5);
       at(900, function () { Sound.play('bark'); });
       L.pick([App.FX.cannons, App.FX.rain, function () { App.FX.burst(); }])();
       App.FX.cannons();
@@ -122,19 +123,21 @@
       var scene = App.giftScene(host);
       Sound.duck(9);
       at(550, function () { Sound.play('thud'); });
-      at(900, function () { scene.shake(); Sound.play('suspense', 3.3); });
+      at(900, function () { scene.shake(); Sound.play('suspense', 3.3); Sound.play('rattle', 3); });
       [3, 2, 1].forEach(function (n, i) {
         at(1200 + i * 950, function () {
           count.textContent = n; count.classList.remove('pulse'); void count.offsetWidth; count.classList.add('pulse');
-          Sound.play('beep');
+          Sound.play('hit', n);
+          flash.classList.remove('tick'); void flash.offsetWidth; flash.classList.add('tick');
         });
       });
+      at(3600, function () { Sound.play('riser', 0.6); });
       at(4200, function () {
-        count.textContent = ''; scene.open(); flash.classList.add('go');
+        count.textContent = ''; scene.open(); flash.classList.remove('tick'); flash.classList.add('go');
         line.textContent = '✨ และผู้โชคดีก็คือ... ✨';
-        Sound.play('burst'); Sound.play('applause'); App.FX.cannons(); App.FX.firework();
+        Sound.play('burst'); Sound.play('lidPop'); App.FX.cannons(); App.FX.firework();
       });
-      at(6600, finish);
+      at(5600, finish);
     }
   };
 
@@ -183,15 +186,16 @@
       go.disabled = true;
       go.textContent = 'ลุ้นนนน...';
       machine.classList.add('rolling');
-      Sound.play('crank'); Sound.duck(3);
+      Sound.play('crank'); Sound.play('gachaRoll'); Sound.duck(3.5);
       App.say(L.pick(['happy', 'lek']), 'หมุน ๆๆ ลูกไหนจะออกมาน้า', 'excited');
       timers.push(setTimeout(function () {
         machine.classList.remove('rolling');
         slot.appendChild(capsule(info.style, 'drop'));
+        timers.push(setTimeout(function () { Sound.play('gachaDrop'); }, 380));
         timers.push(setTimeout(function () {
-          Sound.play('thud'); machine.classList.add('bump'); slot.appendChild(h('b.bang', 'ปึ้ง!'));
+          machine.classList.add('bump'); slot.appendChild(h('b.bang', 'ปึ้ง!'));
         }, 450));
-        timers.push(setTimeout(function () { rolling = false; App.reveal(info); }, 1500));
+        timers.push(setTimeout(function () { rolling = false; App.reveal(info); }, 1800));
       }, 1900));
     }
     return h('div.gacha-wrap', machine, go);
